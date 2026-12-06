@@ -1,5 +1,24 @@
-Modell-Starter (Version 1.7.6)
+Modell-Starter (Version 1.7.7)
 =======================================
+
+Neu in 1.7.7: Updates direkt von GitHub, Terminal unter Windows 11
+
+- "Aktualisieren …" sieht jetzt selbst auf GitHub nach der neuesten
+  Version des Modell-Starters (Zeile "Neueste" unter "Modell-Starter").
+  Gibt es eine neuere, steht beim Start im Log ein Hinweis und der Knopf
+  heißt "Aktualisieren … (Version)".
+- Knopf "Version … installieren": lädt die neue Version, spielt sie ein,
+  baut neu und startet wieder. Eine ZIP vorher herunterzuladen ist nicht
+  mehr nötig ("Aus ZIP-Datei einspielen …" gibt es weiterhin).
+- Nach einem erfolgreichen Update räumt der Starter auf: Download,
+  entpackte Dateien, die Sicherung src-alt und alte *.exe.alt werden
+  gelöscht. Geht etwas schief, bleibt alles liegen, damit nichts verloren
+  geht.
+- Terminal: Unter Windows 11 öffnete Windows die Sitzung in "Windows
+  Terminal", das sich nicht einbetten lässt ("Konsolenfenster nicht
+  gefunden"). Der Starter stellt beim Start einer Sitzung jetzt kurz auf
+  die klassische Windows-Konsole um und gleich danach wieder zurück.
+  Deine Einstellung für andere Programme bleibt also, wie sie war.
 
 Neu in 1.7.6: Claude Code im Reiter "Terminal" repariert
 

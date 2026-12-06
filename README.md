@@ -6,7 +6,7 @@ Windows-Oberfläche zum Starten lokaler Sprachmodelle mit **llama.cpp** (`llama-
 
 Erstellt mit Unterstützung von **Claude Opus 5.5** (Anthropic).
 
-Aktueller Stand: **Version 1.7.6** (Änderungen siehe [LIESMICH.txt](LIESMICH.txt)).
+Aktueller Stand: **Version 1.7.7** (Änderungen siehe [LIESMICH.txt](LIESMICH.txt)).
 
 ## Funktionen
 

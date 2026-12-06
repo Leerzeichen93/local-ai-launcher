@@ -557,6 +557,32 @@ namespace ModellStarter
         }
     }
 
+    // ==================================================================== Modell-Starter auf GitHub
+
+    static class StarterGitHub
+    {
+        public const string Repo = "Leerzeichen93/local-ai-launcher";
+        public const string Seite = "https://github.com/" + Repo;
+        const string VersionUrl = "https://raw.githubusercontent.com/" + Repo + "/main/src/Hauptfenster.cs";
+        public const string ZipUrl = "https://codeload.github.com/" + Repo + "/zip/refs/heads/main";
+
+        // Versionsnummer der neuesten Fassung (aus src/Hauptfenster.cs im Zweig main)
+        public static string Neueste()
+        {
+            string text;
+            try { text = Netz.TextLaden(VersionUrl); }
+            catch (WebException ex)
+            {
+                HttpWebResponse r = ex.Response as HttpWebResponse;
+                if (r != null && r.StatusCode == HttpStatusCode.NotFound) throw new Exception("Repository nicht öffentlich oder nicht gefunden");
+                throw;
+            }
+            Match m = Regex.Match(text, @"Version\s*=\s*""([^""]+)""");
+            if (!m.Success) throw new Exception("keine Versionsangabe gefunden");
+            return m.Groups[1].Value;
+        }
+    }
+
     // ==================================================================== Fenster
 
     class UpdateFenster : Form
@@ -569,7 +595,9 @@ namespace ModellStarter
         ComboBox variante;
         Schalter sichern;
         Label llamaInstalliert, llamaNeu, llamaStatus, claudeInstalliert, claudeNeu, claudeStatus, status;
-        Knopf llamaKnopf, claudeKnopf, suchen, starterKnopf;
+        Knopf llamaKnopf, claudeKnopf, suchen, starterKnopf, githubKnopf;
+        Label starterNeu;
+        string starterNeueste = "";
 
         LlamaRelease release;
         int llamaNummer;
@@ -603,8 +631,8 @@ namespace ModellStarter
             t.Padding = new Padding(S(28), S(24), S(28), S(20));
             t.BackColor = Design.Weiss;
 
-            t.Controls.Add(Design.Text("llama.cpp und Claude Code aktualisieren", 22, Design.Tinte, true));
-            Label erkl = Design.Text("Der Starter fragt bei GitHub und Anthropic nach der neuesten Version. Installiert wird in den gewählten Ordner, "
+            t.Controls.Add(Design.Text("llama.cpp, Claude Code und Modell-Starter aktualisieren", 22, Design.Tinte, true));
+            Label erkl = Design.Text("Der Starter fragt bei GitHub und Anthropic nach der neuesten Version. llama.cpp und Claude Code werden in den gewählten Ordner installiert, "
                 + "vorgeschlagen ist der Ordner der bisherigen Version.", 13, Design.Gedaempft, false);
             erkl.MaximumSize = new Size(S(780), 0);
             erkl.Margin = new Padding(0, S(4), 0, S(8));
@@ -679,20 +707,31 @@ namespace ModellStarter
             TableLayoutPanel m = Raster();
             Label mv = Wert(m, 0, "Installiert");
             mv.Text = "Version " + Hauptfenster.Version;
+            starterNeu = Wert(m, 1, "Neueste");
             Label mh = Design.Text(Plattform.IstLinux
                 ? "Unter Linux die neue Version wie gewohnt entpacken und build.sh starten."
-                : "Neue Versionen kommen als ZIP-Datei (modell-starter-….zip). Der Starter spielt sie ein, baut sich neu und startet wieder. "
-                  + "starter.ini, Freigaben, Profile, Benchmarks und Logs bleiben erhalten.", 13, Design.Gedaempft, false);
+                : "Der Starter sieht auf GitHub (" + StarterGitHub.Seite + ") nach der neuesten Version, lädt sie, baut sich neu und startet wieder. "
+                  + "Heruntergeladene und entpackte Dateien werden danach gelöscht. starter.ini, Freigaben, Profile, Benchmarks und Logs bleiben erhalten.", 13, Design.Gedaempft, false);
             mh.MaximumSize = new Size(S(620), 0);
             mh.Margin = new Padding(0, S(8), 0, 0);
-            m.Controls.Add(mh, 1, 1);
+            m.Controls.Add(mh, 1, 2);
             m.SetColumnSpan(mh, 3);
-            starterKnopf = new Knopf("Neue Version aus ZIP einspielen …", KnopfArt.Sekundaer);
-            starterKnopf.Margin = new Padding(0, S(12), 0, S(4));
+            FlowLayoutPanel mk = new FlowLayoutPanel();
+            mk.AutoSize = true;
+            mk.BackColor = Design.Weiss;
+            mk.Margin = new Padding(0, S(12), 0, S(4));
+            githubKnopf = new Knopf("Von GitHub installieren", KnopfArt.Sekundaer);
+            githubKnopf.Margin = new Padding(0, 0, S(8), 0);
+            githubKnopf.Enabled = false;
+            githubKnopf.Click += delegate { GitHubEinspielen(); };
+            starterKnopf = new Knopf("Aus ZIP-Datei einspielen …", KnopfArt.Sekundaer);
+            starterKnopf.Margin = new Padding(0);
             starterKnopf.Enabled = !Plattform.IstLinux;
             starterKnopf.Click += delegate { StarterEinspielen(); };
-            m.Controls.Add(starterKnopf, 1, 2);
-            m.SetColumnSpan(starterKnopf, 3);
+            mk.Controls.Add(githubKnopf);
+            mk.Controls.Add(starterKnopf);
+            m.Controls.Add(mk, 1, 3);
+            m.SetColumnSpan(mk, 3);
             t.Controls.Add(m);
 
             // ---------------- unten
@@ -835,6 +874,7 @@ namespace ModellStarter
             laeuft = an;
             llamaKnopf.Enabled = claudeKnopf.Enabled = suchen.Enabled = !an;
             starterKnopf.Enabled = !an && !Plattform.IstLinux;
+            githubKnopf.Enabled = !an && !Plattform.IstLinux && starterNeueste.Length > 0;
             llamaOrdner.Enabled = claudeOrdner.Enabled = variante.Enabled = sichern.Enabled = !an;
         }
 
@@ -845,7 +885,7 @@ namespace ModellStarter
             Sperren(true);
             status.ForeColor = Design.Gedaempft;
             status.Text = "Sucht nach Updates …";
-            llamaInstalliert.Text = llamaNeu.Text = claudeInstalliert.Text = claudeNeu.Text = "…";
+            llamaInstalliert.Text = llamaNeu.Text = claudeInstalliert.Text = claudeNeu.Text = starterNeu.Text = "…";
             string lOrdner = konfig.Absolut(llamaOrdner.Text.Trim());
             string cExe = ClaudeExeImOrdner(konfig.Absolut(claudeOrdner.Text.Trim()));
             Thread th = new Thread(delegate()
@@ -859,8 +899,12 @@ namespace ModellStarter
                 try { cv = ClaudeUpdate.Version(cExe); } catch { }
                 string cn = ""; string cFehler = null;
                 try { cn = ClaudeUpdate.Neueste(); } catch (Exception ex) { cFehler = ex.Message; }
+                string sn = ""; string sFehler = null;
+                try { sn = StarterGitHub.Neueste(); } catch (Exception ex) { sFehler = ex.Message; }
                 Ui(delegate
                 {
+                    starterNeueste = sn;
+                    starterNeu.Text = sn.Length > 0 ? sn + (StarterNeuer ? " · neu" : ClaudeUpdate.Vergleichen(sn, Hauptfenster.Version) == 0 ? " · aktuell" : " · installiert ist neuer") : "nicht abrufbar (" + sFehler + ")";
                     release = rel; llamaNummer = ln; llamaVariante = lv; cudaVorher = cuda;
                     claudeVersion = cv; claudeNeueste = cn;
                     llamaInstalliert.Text = lText + (lv.Length > 0 ? " · " + LlamaUpdate.VarianteText(lv) + (lv == "cuda" && cuda.Length > 0 ? " " + cuda : "") : "");
@@ -897,6 +941,7 @@ namespace ModellStarter
                 return eigen > DateTime.MinValue.AddDays(1) && release.Datum > eigen.AddHours(12);
             }
         }
+        bool StarterNeuer { get { return starterNeueste.Length > 0 && ClaudeUpdate.Vergleichen(starterNeueste, Hauptfenster.Version) > 0; } }
         bool ClaudeNeuer { get { return claudeNeueste.Length > 0 && claudeVersion.Length > 0 && ClaudeUpdate.Vergleichen(claudeNeueste, claudeVersion) > 0; } }
 
         void KnoepfeBeschriften()
@@ -908,8 +953,11 @@ namespace ModellStarter
             claudeKnopf.Text = claudeVersion.Length == 0 && claudeInstalliert.Text.StartsWith("nicht") ? "Claude Code installieren"
                 : ClaudeNeuer || claudeVersion.Length == 0 ? "Claude Code aktualisieren" : "Claude Code neu holen";
             claudeKnopf.Art = ClaudeNeuer || claudeVersion.Length == 0 ? KnopfArt.Primaer : KnopfArt.Sekundaer;
-            llamaKnopf.Invalidate(); claudeKnopf.Invalidate();
-            llamaKnopf.PerformLayout(); claudeKnopf.PerformLayout();
+            githubKnopf.Text = StarterNeuer ? "Version " + starterNeueste + " installieren" : "Von GitHub neu installieren";
+            githubKnopf.Art = StarterNeuer ? KnopfArt.Primaer : KnopfArt.Sekundaer;
+            githubKnopf.Enabled = !laeuft && !Plattform.IstLinux && starterNeueste.Length > 0;
+            llamaKnopf.Invalidate(); claudeKnopf.Invalidate(); githubKnopf.Invalidate();
+            llamaKnopf.PerformLayout(); claudeKnopf.PerformLayout(); githubKnopf.PerformLayout();
         }
 
         void StatusZusammenfassen()
@@ -917,6 +965,7 @@ namespace ModellStarter
             List<string> teile = new List<string>();
             if (LlamaNeuer) teile.Add("llama.cpp " + release.Tag);
             if (ClaudeNeuer) teile.Add("Claude Code " + claudeNeueste);
+            if (StarterNeuer) teile.Add("Modell-Starter " + starterNeueste);
             if (teile.Count > 0) { status.ForeColor = Design.AkzentText; status.Text = "Neue Version verfügbar: " + string.Join(" und ", teile.ToArray()) + "."; }
             else if (release != null && claudeNeueste.Length > 0 && !llamaInstalliert.Text.StartsWith("nicht") && claudeVersion.Length > 0) { status.ForeColor = Design.Ok; status.Text = "Alles ist auf dem neuesten Stand."; }
             else { status.ForeColor = Design.Gedaempft; status.Text = ""; }
@@ -1049,7 +1098,44 @@ namespace ModellStarter
                 if (d.ShowDialog(this) != DialogResult.OK) return;
                 zip = d.FileName;
             }
+            Einspielen(zip, false);
+        }
 
+        // neueste Fassung von GitHub laden und einspielen
+        void GitHubEinspielen()
+        {
+            if (laeuft || Plattform.IstLinux || starterNeueste.Length == 0) return;
+            string zip = Path.Combine(Path.GetTempPath(), "modell-starter-github.zip");
+            string v = starterNeueste;
+            Sperren(true);
+            Status("Lädt Modell-Starter " + v + " von GitHub …");
+            Thread th = new Thread(delegate()
+            {
+                string fehler = null;
+                try { Netz.Herunterladen(StarterGitHub.ZipUrl, zip, "Modell-Starter " + v, Status); }
+                catch (Exception ex) { fehler = ex.Message; }
+                Ui(delegate
+                {
+                    Sperren(false);
+                    KnoepfeBeschriften();
+                    if (fehler != null)
+                    {
+                        try { File.Delete(zip); } catch { }
+                        status.ForeColor = Design.Schlecht;
+                        status.Text = "Download hat nicht geklappt: " + fehler;
+                        return;
+                    }
+                    status.Text = "";
+                    Einspielen(zip, true);
+                });
+            });
+            th.IsBackground = true;
+            th.Start();
+        }
+
+        // geladen = die ZIP-Datei hat der Starter selbst heruntergeladen und löscht sie danach wieder
+        void Einspielen(string zip, bool geladen)
+        {
             string zwischen = Path.Combine(Path.GetTempPath(), "modell-starter-neu");
             string quelle = null, version = "?";
             Cursor = Cursors.WaitCursor;
@@ -1069,6 +1155,7 @@ namespace ModellStarter
             catch (Exception ex)
             {
                 Cursor = Cursors.Default;
+                Wegraeumen(zwischen, geladen ? zip : null);
                 Hinweisfenster.Show(this, ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
@@ -1076,8 +1163,9 @@ namespace ModellStarter
 
             if (Hinweisfenster.Show(this, "Version " + version + " einspielen? Installiert ist " + Hauptfenster.Version + ".\n\n"
                 + "Der Starter schließt sich (ein laufender Server wird beendet), baut die neue Version mit build.cmd und startet sie wieder. "
-                + "Deine Einstellungen, Freigaben, Profile, Benchmarks und Logs bleiben. Die bisherige Quelle liegt danach in src-alt.",
-                Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                + "Deine Einstellungen, Freigaben, Profile, Benchmarks und Logs bleiben. Klappt alles, werden die entpackten Dateien"
+                + (geladen ? ", der Download" : "") + " und die Sicherung der alten Quelle (src-alt) danach gelöscht.",
+                Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) { Wegraeumen(zwischen, geladen ? zip : null); return; }
 
             string ziel = konfig.ProgrammOrdner;
             try
@@ -1107,6 +1195,8 @@ namespace ModellStarter
                 else xd.Add("\"" + Path.Combine(quelle, b) + "\"");    // Ordner
             }
             xf.Add("ModellStarter.exe");
+            xf.Add(".gitignore"); xf.Add(".gitattributes"); xf.Add("README.md");
+            xd.Add("\"" + Path.Combine(quelle, ".github") + "\"");
             StringBuilder sb = new StringBuilder();
             sb.Append("@echo off\r\nchcp 65001 >nul\r\ntitle Modell-Starter wird aktualisiert\r\n");
             sb.Append("echo Warte, bis der Modell-Starter geschlossen ist ...\r\n");
@@ -1125,8 +1215,14 @@ namespace ModellStarter
             sb.Append("if errorlevel 8 goto kopierfehler\r\n");
             sb.Append("echo Baut Version " + version + " ...\r\n");
             sb.Append("call build.cmd < nul\r\nif errorlevel 1 goto fehler\r\n");
+            // aufräumen: nur, was das Update selbst angelegt hat
+            sb.Append("echo Raeumt auf ...\r\n");
             sb.Append("rd /s /q \"" + zwischen + "\" 2>nul\r\n");
-            sb.Append("start \"\" \"" + Path.Combine(ziel, "ModellStarter.exe") + "\"\r\nexit /b 0\r\n");
+            if (geladen) sb.Append("del /q \"" + zip + "\" 2>nul\r\n");
+            sb.Append("rd /s /q \"" + Path.Combine(ziel, "src-alt") + "\" 2>nul\r\n");
+            sb.Append("for %%D in (ModellStarter websuche nachschlagewerk) do if exist \"%%D.exe.alt\" del /q \"%%D.exe.alt\" >nul 2>nul\r\n");
+            sb.Append("start \"\" \"" + Path.Combine(ziel, "ModellStarter.exe") + "\"\r\n");
+            sb.Append("(goto) 2>nul & del \"%~f0\"\r\n");
             sb.Append(":kopierfehler\r\necho.\r\necho Kopieren hat nicht geklappt. Die bisherige Quelle liegt in src-alt.\r\n");
             sb.Append("echo Die neue Version liegt entpackt in " + quelle + "\r\n");
             sb.Append("echo Bitte dieses Fenster abfotografieren und an Claude schicken.\r\npause\r\nexit /b 1\r\n");
@@ -1147,6 +1243,12 @@ namespace ModellStarter
             }
             NeustartGewuenscht = true;
             Close();
+        }
+
+        static void Wegraeumen(string zwischen, string zip)
+        {
+            try { if (Directory.Exists(zwischen)) Directory.Delete(zwischen, true); } catch { }
+            if (zip != null) try { File.Delete(zip); } catch { }
         }
 
         static bool IstStarterQuelle(string ordner)

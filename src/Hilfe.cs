@@ -361,7 +361,7 @@ namespace ModellStarter
             k = NeueKarte("Ordner und andere Rechner", null);
             Absatz(k, "Der Starter sucht llama-server.exe, die Modelle und Claude Code selbst: in seinem Ordner, im Ordner darüber und in den Nachbarordnern (z. B. llama, llama.cpp, modelle, models). Modelle in Unterordnern werden mitgelesen.");
             Absatz(k, "Unter der Modellliste zeigt „Ordner …“, was gefunden wurde. Dort lässt sich jeder Pfad von Hand wählen, „Automatisch“ sucht wieder selbst.");
-            Absatz(k, "Eine neue Version des Starters spielt „Aktualisieren …“ unten mit „Neue Version aus ZIP einspielen …“ ein: ZIP wählen, der Starter baut sich neu und startet wieder. Einstellungen, Freigaben, Profile und Benchmarks bleiben.");
+            Absatz(k, "Neue Versionen des Starters findet „Aktualisieren …“ selbst auf GitHub (Zeile „Neueste“ unter „Modell-Starter“). „Version … installieren“ lädt sie, der Starter baut sich neu, startet wieder und löscht danach Download, entpackte Dateien und die alte Quelle. Eine ZIP-Datei geht weiterhin über „Aus ZIP-Datei einspielen …“. Einstellungen, Freigaben, Profile und Benchmarks bleiben.");
             Absatz(k, "„Aktualisieren …“ zeigt die installierte und die neueste Version von llama.cpp und Claude Code und installiert Updates. Vorgeschlagen ist der Ordner der bisherigen Version, mit „Wählen …“ geht jeder andere. Bei llama.cpp bleibt die alte Version als Sicherung im Ordner „…-alt“, Modelle im Ordner werden nicht angefasst.");
             Absatz(k, "Für einen anderen Rechner den ganzen Ordner „starter“ mitkopieren und neben den llama-Ordner legen. Es gibt ihn für Windows 10/11 (64 Bit) und für Linux (mit Mono). Ohne NVIDIA-Grafikkarte fehlt nur die Anzeige des Grafikspeichers.");
 

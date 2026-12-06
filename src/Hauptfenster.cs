@@ -16,7 +16,7 @@ namespace ModellStarter
 {
     class Hauptfenster : Form
     {
-        public const string Version = "1.7.6";
+        public const string Version = "1.7.7";
 
         readonly Konfiguration konfig;
         readonly ServerSteuerung server = new ServerSteuerung();
@@ -104,6 +104,7 @@ namespace ModellStarter
                     try { konfig.Speichern(); } catch { }
                 }
                 PfadePruefen();
+                StarterVersionPruefen();
             };
             FormClosing += BeimSchliessen;
         }
@@ -324,10 +325,10 @@ namespace ModellStarter
             listenKnoepfe.Controls.Add(neuLaden);
             listenKnoepfe.Controls.Add(ordnerKnopf);
             listenKnoepfe.Controls.Add(pruefKnopf);
-            Knopf updateKnopf = new Knopf("Aktualisieren …", KnopfArt.Sekundaer);
+            updateKnopf = new Knopf("Aktualisieren …", KnopfArt.Sekundaer);
             updateKnopf.Margin = new Padding(0, S(8), 0, 0);
             updateKnopf.Click += delegate { Aktualisieren(); };
-            new ToolTip().SetToolTip(updateKnopf, "Neue Versionen von llama.cpp und Claude Code suchen und installieren (Ordner wählbar)");
+            new ToolTip().SetToolTip(updateKnopf, "Neue Versionen von llama.cpp, Claude Code und dem Modell-Starter suchen und installieren");
             listenKnoepfe.Controls.Add(updateKnopf);
             listenKnoepfe.SetFlowBreak(ordnerKnopf, true);
             links.Inhalt.Controls.Add(listenKnoepfe, 0, 4);
@@ -684,6 +685,33 @@ namespace ModellStarter
             ModelleLaden();
             ClaudeInfoAktualisieren();
             KommandozeileAktualisieren();
+        }
+
+        Knopf updateKnopf;
+
+        // beim Start im Hintergrund: gibt es auf GitHub eine neuere Version des Starters?
+        void StarterVersionPruefen()
+        {
+            System.Threading.Thread th = new System.Threading.Thread(delegate()
+            {
+                string neu;
+                try { neu = StarterGitHub.Neueste(); } catch { return; }
+                if (ClaudeUpdate.Vergleichen(neu, Version) <= 0) return;
+                try
+                {
+                    BeginInvoke(new MethodInvoker(delegate
+                    {
+                        LogZeileAnhaengen("[Starter] Auf GitHub gibt es Version " + neu + " des Modell-Starters. Installieren über „Aktualisieren …“.");
+                        updateKnopf.Text = "Aktualisieren … (" + neu + ")";
+                        updateKnopf.Art = KnopfArt.Primaer;
+                        updateKnopf.Invalidate();
+                        updateKnopf.PerformLayout();
+                    }));
+                }
+                catch { }
+            });
+            th.IsBackground = true;
+            th.Start();
         }
 
         // Fenster "Aktualisieren": llama.cpp und Claude Code auf den neuesten Stand bringen

@@ -18,6 +18,9 @@ namespace ModellStarter
             // Scharfe Darstellung bei Windows-Skalierung (z. B. 150 %)
             try { SetProcessDPIAware(); } catch { }
 
+            // falls beim letzten Claude-Start die Konsolen-Einstellung hängengeblieben ist: zurücksetzen
+            if (!Plattform.IstLinux) Konsolenwahl.Aufraeumen();
+
             // neue sqlite3.dll vom letzten „PDF-Werkzeug installieren“ einsetzen (war da noch in Benutzung)
             try
             {

@@ -146,7 +146,9 @@ namespace ModellStarter
                 {
                     BeginInvoke(new Action(delegate
                     {
-                        string grund = h == IntPtr.Zero ? "Konsolenfenster nicht gefunden" : Einbetten(p, h, titel);
+                        string grund = h == IntPtr.Zero
+                            ? (Konsolenwahl.WindowsTerminalOffen() ? "Konsolenfenster nicht gefunden, Windows Terminal hat die Sitzung übernommen" : "Konsolenfenster nicht gefunden")
+                            : Einbetten(p, h, titel);
                         if (grund != null && fehlschlag != null)
                             fehlschlag("Claude Code läuft in einem eigenen Fenster (Einbetten hat nicht geklappt: " + grund + ").");
                     }));

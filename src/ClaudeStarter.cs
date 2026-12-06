@@ -89,6 +89,8 @@ namespace ModellStarter
                 if (p.Value.Length == 0) psi.EnvironmentVariables.Remove(p.Key);
                 else psi.EnvironmentVariables[p.Key] = p.Value;
             }
+            // eingebettet: kurz die klassische Konsole erzwingen (Windows 11 nimmt sonst Windows Terminal)
+            if (eingebettet && psi.FileName == conhost) return Konsolenwahl.Starten(psi, 5000);
             return Process.Start(psi);
         }
 

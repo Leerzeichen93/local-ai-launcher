@@ -54,3 +54,7 @@ settings.local.json
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Updater (Sicherungen und Downloads)
+src-alt/
+update/
