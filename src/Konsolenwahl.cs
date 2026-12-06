@@ -29,6 +29,11 @@ namespace ModellStarter
         [DllImport("user32.dll")] static extern bool EnumWindows(FensterRueckruf r, IntPtr p);
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder name, int laenge);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder text, int laenge);
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+        [DllImport("kernel32.dll", SetLastError = true)] static extern bool AttachConsole(uint pid);
+        [DllImport("kernel32.dll")] static extern bool FreeConsole();
+        [DllImport("kernel32.dll")] static extern IntPtr GetConsoleWindow();
 
         // Startet den Prozess so, dass er eine klassische Konsole bekommt. Wartet höchstens wartenMs auf deren Fenster.
         public static Process Starten(ProcessStartInfo psi, int wartenMs)
@@ -45,7 +50,8 @@ namespace ModellStarter
                     {
                         Thread.Sleep(100);
                         try { if (p.HasExited) break; } catch { break; }
-                        if (FensterVon(p.Id, "ConsoleWindowClass") != IntPtr.Zero) break;
+                        string k;
+                        if (KonsolenFenster(p, out k) != IntPtr.Zero) break;
                     }
                     return p;
                 }
@@ -131,6 +137,97 @@ namespace ModellStarter
             }
             catch { }
             return gefunden;
+        }
+
+        // Fenster der Konsole, in der der Prozess läuft. Erst über die Konsole selbst (AttachConsole + GetConsoleWindow,
+        // klappt egal welcher conhost-Prozess das Fenster besitzt), dann über Fenster des Prozesses.
+        // klasse = Fensterklasse des Gefundenen (ConsoleWindowClass = einbettbar; PseudoConsoleWindow = Windows Terminal)
+        public static IntPtr KonsolenFenster(Process p, out string klasse)
+        {
+            klasse = "";
+            IntPtr h = IntPtr.Zero;
+            lock (sperre2)
+            {
+                try
+                {
+                    FreeConsole();
+                    if (AttachConsole((uint)p.Id))
+                    {
+                        h = GetConsoleWindow();
+                        FreeConsole();
+                    }
+                }
+                catch { }
+            }
+            if (h != IntPtr.Zero) klasse = Klasse(h);
+            if (h == IntPtr.Zero || klasse != "ConsoleWindowClass")
+            {
+                IntPtr f = FensterVon(p.Id, "ConsoleWindowClass");
+                if (f != IntPtr.Zero) { h = f; klasse = "ConsoleWindowClass"; }
+            }
+            return klasse == "ConsoleWindowClass" ? h : IntPtr.Zero;
+        }
+        static readonly object sperre2 = new object();
+
+        static string Klasse(IntPtr h)
+        {
+            StringBuilder sb = new StringBuilder(128);
+            GetClassName(h, sb, 128);
+            return sb.ToString();
+        }
+
+        // Für das Log, wenn das Einbetten nicht klappt: was hat Windows gemacht?
+        public static string Diagnose(Process p)
+        {
+            StringBuilder d = new StringBuilder();
+            try
+            {
+                d.Append("Windows " + Environment.OSVersion.Version);
+                try
+                {
+                    using (RegistryKey k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion"))
+                        if (k != null) d.Append(" (Build " + k.GetValue("CurrentBuild") + ")");
+                }
+                catch { }
+                try
+                {
+                    using (RegistryKey k = Registry.CurrentUser.OpenSubKey(Schluessel))
+                        d.Append(", Standard-Terminal " + (k == null ? "nicht gesetzt" : (k.GetValue("DelegationTerminal") ?? "nicht gesetzt")));
+                }
+                catch { }
+                bool weg = true; int code = 0;
+                try { weg = p.HasExited; if (weg) code = p.ExitCode; } catch { }
+                d.Append(", Prozess " + p.Id + (weg ? " beendet (Code " + code + ")" : " läuft"));
+                string klasse = "";
+                IntPtr h = IntPtr.Zero;
+                if (!weg)
+                {
+                    lock (sperre2)
+                    {
+                        try { FreeConsole(); if (AttachConsole((uint)p.Id)) { h = GetConsoleWindow(); FreeConsole(); } else d.Append(", AttachConsole Fehler " + Marshal.GetLastWin32Error()); }
+                        catch { }
+                    }
+                    if (h != IntPtr.Zero) klasse = Klasse(h);
+                    d.Append(", Konsolenfenster " + (h == IntPtr.Zero ? "keins" : klasse + (IsWindowVisible(h) ? " sichtbar" : " unsichtbar")));
+                }
+                // neue Fenster mit „Claude“ im Titel (z. B. Windows Terminal)
+                List<string> fremde = new List<string>();
+                EnumWindows(delegate(IntPtr w, IntPtr x)
+                {
+                    if (!IsWindowVisible(w)) return true;
+                    StringBuilder t = new StringBuilder(200);
+                    GetWindowText(w, t, 200);
+                    if (t.ToString().IndexOf("Claude", StringComparison.OrdinalIgnoreCase) < 0) return true;
+                    uint pid; GetWindowThreadProcessId(w, out pid);
+                    string name = "?";
+                    try { name = Process.GetProcessById((int)pid).ProcessName; } catch { }
+                    if (fremde.Count < 4) fremde.Add(Klasse(w) + "/" + name);
+                    return true;
+                }, IntPtr.Zero);
+                if (fremde.Count > 0) d.Append(", Fenster mit „Claude“: " + string.Join(", ", fremde.ToArray()));
+            }
+            catch (Exception ex) { d.Append(", Diagnose-Fehler " + ex.Message); }
+            return d.ToString();
         }
 
         // Gibt es ein Fenster von Windows Terminal? (für eine verständliche Meldung, wenn das Einbetten scheitert)

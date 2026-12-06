@@ -136,18 +136,21 @@ namespace ModellStarter
             Thread t = new Thread(delegate()
             {
                 IntPtr h = IntPtr.Zero;
+                string klasse = "";
                 for (int i = 0; i < 100 && h == IntPtr.Zero; i++)
                 {
-                    Thread.Sleep(100);
-                    try { if (p.HasExited) break; p.Refresh(); h = p.MainWindowHandle; } catch { }
-                    if (h == IntPtr.Zero) h = KonsoleSuchen(p.Id);
+                    try { if (p.HasExited) break; } catch { }
+                    h = Konsolenwahl.KonsolenFenster(p, out klasse);
+                    if (h == IntPtr.Zero) Thread.Sleep(100);
                 }
+                string diagnose = h == IntPtr.Zero ? Konsolenwahl.Diagnose(p) : "";
                 try
                 {
                     BeginInvoke(new Action(delegate
                     {
                         string grund = h == IntPtr.Zero
-                            ? (Konsolenwahl.WindowsTerminalOffen() ? "Konsolenfenster nicht gefunden, Windows Terminal hat die Sitzung übernommen" : "Konsolenfenster nicht gefunden")
+                            ? (klasse == "PseudoConsoleWindow" || Konsolenwahl.WindowsTerminalOffen() ? "Windows Terminal hat die Sitzung übernommen" : "Konsolenfenster nicht gefunden")
+                              + "; " + diagnose
                             : Einbetten(p, h, titel);
                         if (grund != null && fehlschlag != null)
                             fehlschlag("Claude Code läuft in einem eigenen Fenster (Einbetten hat nicht geklappt: " + grund + ").");

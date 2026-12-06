@@ -74,13 +74,7 @@ namespace ModellStarter
             // cmd /k hält das Fenster offen, damit Fehlermeldungen lesbar bleiben
             string befehl = "/s /k \"title Claude Code (lokal) && \"" + k.ClaudeExe + "\" " + vorne + Startparameter(k) + "\"";
             ProcessStartInfo psi;
-            string conhost = Path.Combine(Environment.SystemDirectory, "conhost.exe");
-            if (eingebettet && File.Exists(conhost))
-            {
-                // eigene klassische Konsole erzwingen (nicht Windows Terminal), sonst lässt sie sich nicht einbetten
-                psi = new ProcessStartInfo(conhost, "cmd.exe " + befehl);
-            }
-            else psi = new ProcessStartInfo("cmd.exe", befehl);
+            psi = new ProcessStartInfo("cmd.exe", befehl);
             psi.UseShellExecute = false;
             psi.CreateNoWindow = false;
             psi.WorkingDirectory = projektOrdner;
@@ -90,7 +84,8 @@ namespace ModellStarter
                 else psi.EnvironmentVariables[p.Key] = p.Value;
             }
             // eingebettet: kurz die klassische Konsole erzwingen (Windows 11 nimmt sonst Windows Terminal)
-            if (eingebettet && psi.FileName == conhost) return Konsolenwahl.Starten(psi, 5000);
+            // (cmd.exe bekommt eine eigene neue Konsole; deren Fenster findet der Reiter „Terminal“ über die Konsole selbst)
+            if (eingebettet) return Konsolenwahl.Starten(psi, 5000);
             return Process.Start(psi);
         }
 

@@ -1,5 +1,14 @@
-Modell-Starter (Version 1.7.7)
+Modell-Starter (Version 1.7.8)
 =======================================
+
+Neu in 1.7.8: Terminal findet die Konsole sicherer
+
+- Claude Code startet für den Reiter "Terminal" jetzt direkt in einer
+  eigenen Konsole. Deren Fenster sucht der Starter über die Konsole
+  selbst, egal welcher Windows-Prozess es gerade besitzt.
+- Klappt das Einbetten nicht, steht im Log jetzt mehr: Windows-Version,
+  Standard-Terminal, ob die Sitzung noch läuft und welche Fenster mit
+  "Claude" im Titel offen sind.
 
 Neu in 1.7.7: Updates direkt von GitHub, Terminal unter Windows 11
 
