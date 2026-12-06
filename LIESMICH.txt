@@ -1,5 +1,18 @@
-Modell-Starter (Version 1.7.4)
+Modell-Starter (Version 1.7.5)
 =======================================
+
+Neu in 1.7.5: Einlesen und Texterkennung pausieren
+
+- Reiter "Gedächtnis", Karte "Nachschlagewerk": Während Indexieren oder
+  Texterkennung laufen, steht neben "Abbrechen" jetzt "Pausieren".
+- Pausieren hält an, sobald die gerade gelesenen Dateien bzw. Seiten
+  fertig sind, und gibt Prozessor und Festplatte frei (z. B. zum Zocken
+  oder während ein Modell läuft). "Fortsetzen" macht genau dort weiter.
+- Die Restzeit ruht während der Pause und rechnet danach normal weiter.
+- Pausiert und Starter geschlossen: Beim nächsten Start läuft nichts von
+  selbst los. Der Knopf heißt dann "Fortsetzen" und macht dort weiter,
+  wo es aufgehört hat (fertige Dateien und erkannte Seiten sind
+  gespeichert). Ohne Pause setzt der Starter wie bisher von selbst fort.
 
 Neu in 1.7.4: Chat ruhiger, Gedanken klappbar, Leistung sichtbar
 

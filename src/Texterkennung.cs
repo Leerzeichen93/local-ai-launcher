@@ -226,6 +226,7 @@ namespace ModellStarter
                         {
                             KeyValuePair<Dok, int> a;
                             string pdf;
+                            if (abbrechen()) return;   // bei Pause hier warten, nicht in der Sperre (sonst warten die anderen Arbeiter mit gespeicherten Ergebnissen)
                             lock (sperre)
                             {
                                 if (naechster >= auftraege.Count || abbrechen()) return;

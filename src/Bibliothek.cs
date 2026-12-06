@@ -361,10 +361,27 @@ namespace ModellStarter
             public long DateienGesamt, DateienFertig, BytesGesamt, BytesFertig, SeitenGesamt, SeitenFertig;
             public DateTime PhaseStart = DateTime.UtcNow;
             public bool NachSeiten;   // Texterkennung: Restzeit nach Seiten statt Bytes
+            public volatile bool Pausiert;   // angehalten: Restzeit ruht, die Pause zählt nicht mit
+            DateTime pauseSeit;
+
+            public void Pausieren()
+            {
+                if (Pausiert) return;
+                pauseSeit = DateTime.UtcNow;
+                Pausiert = true;
+            }
+
+            public void Fortsetzen()
+            {
+                if (!Pausiert) return;
+                PhaseStart = PhaseStart + (DateTime.UtcNow - pauseSeit);   // Pausenzeit aus der Restzeit-Rechnung nehmen
+                Pausiert = false;
+            }
 
             public void Neu(string phase, bool nachSeiten)
             {
                 Phase = phase; NachSeiten = nachSeiten; PhaseStart = DateTime.UtcNow;
+                if (Pausiert) pauseSeit = PhaseStart;
                 Interlocked.Exchange(ref DateienGesamt, 0); Interlocked.Exchange(ref DateienFertig, 0);
                 Interlocked.Exchange(ref BytesGesamt, 0); Interlocked.Exchange(ref BytesFertig, 0);
                 Interlocked.Exchange(ref SeitenGesamt, 0); Interlocked.Exchange(ref SeitenFertig, 0);
@@ -388,6 +405,7 @@ namespace ModellStarter
             {
                 get
                 {
+                    if (Pausiert) return null;
                     double a = Anteil;
                     double s = (DateTime.UtcNow - PhaseStart).TotalSeconds;
                     if (a <= 0.002 || s < 8) return null;
@@ -397,7 +415,7 @@ namespace ModellStarter
 
             public string Text()
             {
-                StringBuilder sb = new StringBuilder(Phase);
+                StringBuilder sb = new StringBuilder(Pausiert ? "⏸ Pausiert · " + Phase : Phase);
                 if (NachSeiten)
                     sb.Append(": Seite " + Zahl(Interlocked.Read(ref SeitenFertig)) + " von " + Zahl(Interlocked.Read(ref SeitenGesamt))
                         + " (" + Zahl(Interlocked.Read(ref DateienFertig)) + " von " + Zahl(Interlocked.Read(ref DateienGesamt)) + " Dateien)");
@@ -563,6 +581,7 @@ namespace ModellStarter
                         while (true)
                         {
                             Datei d;
+                            if (abbrechen()) return;   // bei Pause hier warten, nicht in der Sperre (sonst warten die anderen Arbeiter mit gespeicherten Ergebnissen)
                             lock (sperre)
                             {
                                 if (naechster >= zuTun.Count || abbrechen()) return;

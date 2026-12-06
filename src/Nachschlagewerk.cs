@@ -21,7 +21,7 @@ namespace ModellStarter
         ComboBox nStufe, nAblage;
         TextBox nOrdner, nFrage, nZiel;
         Label nStatus, nWerkzeug, nFortschritt, nErgebnis, nOcrStatus;
-        Knopf nIndex, nNeu, nSchaetzen, nAbbrechen, nPoppler, nUmwandeln, nOrdnerUmwandeln, nOcrKnopf, nGescannt, nAusHinzu, nAusWeg;
+        Knopf nIndex, nNeu, nSchaetzen, nAbbrechen, nPauseKnopf, nPoppler, nUmwandeln, nOrdnerUmwandeln, nOcrKnopf, nGescannt, nAusHinzu, nAusWeg;
         FlowLayoutPanel nZielReihe;
         ListBox nAusListe;
         Schalter nOcrAuto;
@@ -29,6 +29,18 @@ namespace ModellStarter
         System.Windows.Forms.Timer nUhr;
         readonly Bibliothek.Fortschritt nF = new Bibliothek.Fortschritt();
         volatile bool nStop;
+        volatile bool nPause;   // angehalten: Arbeiter warten vor der nächsten Datei bzw. Seite
+
+        // Merker im Index-Ordner: pausiert geschlossen, beim nächsten Start nicht von selbst weitermachen
+        string PauseDatei { get { return Path.Combine(IndexOrdner, "pausiert.txt"); } }
+
+        // Abbruch-Abfrage für Indexieren und Texterkennung. Bei Pause bleibt der Arbeiter hier stehen,
+        // bis „Fortsetzen“ oder „Abbrechen“ gedrückt wird. Laufende Dateien/Seiten werden vorher fertig.
+        bool Halt()
+        {
+            while (nPause && !nStop) Thread.Sleep(250);
+            return nStop;
+        }
         bool nLaeuft, nOcrBereit;
 
         string IndexOrdner { get { return Path.Combine(konfig.ProgrammOrdner, "nachschlagewerk"); } }
@@ -157,12 +169,23 @@ namespace ModellStarter
             nAbbrechen = new Knopf("Abbrechen", KnopfArt.Sekundaer);
             nAbbrechen.Margin = new Padding(0, 0, S(8), 0);
             nAbbrechen.Visible = false;
-            nAbbrechen.Click += delegate { nStop = true; nF.Phase = "Bricht ab (die laufenden Dateien werden noch fertig gelesen)"; };
+            nAbbrechen.Click += delegate
+            {
+                nStop = true;
+                if (nPause) { nPause = false; nF.Fortsetzen(); }
+                nF.Phase = "Bricht ab (die laufenden Dateien werden noch fertig gelesen)";
+            };
+            nPauseKnopf = new Knopf("Pausieren", KnopfArt.Sekundaer);
+            nPauseKnopf.Margin = new Padding(0, 0, S(8), 0);
+            nPauseKnopf.Visible = false;
+            nPauseKnopf.Click += delegate { PauseUmschalten(); };
+            new ToolTip().SetToolTip(nPauseKnopf, "Anhalten und später weitermachen. Pausiert bleibt es auch, wenn du den Starter schließt.");
             nPoppler = new Knopf("PDF-Werkzeug installieren", KnopfArt.Sekundaer);
             nPoppler.Click += delegate { PopplerStarten(); };
             r.Controls.Add(nIndex);
             r.Controls.Add(nNeu);
             r.Controls.Add(nSchaetzen);
+            r.Controls.Add(nPauseKnopf);
             r.Controls.Add(nAbbrechen);
             r.Controls.Add(nPoppler);
             n.Inhalt.Controls.Add(r);
@@ -183,6 +206,7 @@ namespace ModellStarter
                 double a = nF.Anteil;
                 nBalken.Anteil = a;
                 string t = nF.Text();
+                if (nPause) t += "\n„Fortsetzen“ macht genau dort weiter. Du kannst den Starter auch schließen, beim nächsten Start bleibt es pausiert.";
                 if (nFortschritt.Text != t) { nFortschritt.Text = t; Neuordnen(); }
             };
 
@@ -300,7 +324,16 @@ namespace ModellStarter
                     if (!nLaeuft && f.BibliothekOrdner.Length > 0 && Directory.Exists(f.BibliothekOrdner) && Bibliothek.Unterbrochen(IndexOrdner))
                     {
                         IntPtr h = Handle;   // Seite war vielleicht noch nie sichtbar
-                        IndexStarten(false, true);
+                        if (File.Exists(PauseDatei))
+                        {
+                            // beim letzten Mal pausiert geschlossen: warten, bis „Fortsetzen“ gedrückt wird
+                            nIndex.Text = "Fortsetzen";
+                            nFortschritt.ForeColor = Design.Tinte;
+                            nFortschritt.Text = "⏸ Das Einlesen ist pausiert (seit " + File.ReadAllText(PauseDatei).Trim()
+                                + "). „Fortsetzen“ macht dort weiter, wo es aufgehört hat. Fertige Dateien und erkannte Seiten sind gespeichert.";
+                            Neuordnen();
+                        }
+                        else IndexStarten(false, true);
                     }
                 }
                 catch { }
@@ -392,8 +425,32 @@ namespace ModellStarter
             nIndex.Enabled = nNeu.Enabled = nSchaetzen.Enabled = nPoppler.Enabled = nUmwandeln.Enabled = nOrdnerUmwandeln.Enabled = nOcrKnopf.Enabled = nAusHinzu.Enabled = !an;
             if (an) nAusWeg.Enabled = false;
             nAbbrechen.Visible = an && index;
+            nPauseKnopf.Visible = an && index;
+            if (!an) { nPause = false; nPauseKnopf.Text = "Pausieren"; }
             nBalken.Visible = an && index;
             if (an && index) { nBalken.Anteil = -1; nUhr.Start(); } else nUhr.Stop();
+            Neuordnen();
+        }
+
+        // Pausieren ⇄ Fortsetzen während Indexieren oder Texterkennung
+        void PauseUmschalten()
+        {
+            if (!nLaeuft || nStop) return;
+            if (!nPause)
+            {
+                nPause = true;
+                nF.Pausieren();
+                nPauseKnopf.Text = "Fortsetzen";
+                try { Directory.CreateDirectory(IndexOrdner); File.WriteAllText(PauseDatei, DateTime.Now.ToString("dd.MM.yyyy HH:mm")); } catch { }
+            }
+            else
+            {
+                nF.Fortsetzen();
+                nPause = false;
+                nPauseKnopf.Text = "Pausieren";
+                try { File.Delete(PauseDatei); } catch { }
+            }
+            nFortschritt.Text = nF.Text() + (nPause ? "\n„Fortsetzen“ macht genau dort weiter. Du kannst den Starter auch schließen, beim nächsten Start bleibt es pausiert." : "");
             Neuordnen();
         }
 
@@ -433,7 +490,12 @@ namespace ModellStarter
             List<string> aus = new List<string>(fr.BibliothekAusschliessen);
             bool ocr = fr.BibliothekOcr && nOcrBereit && pt != null;
             nStop = false;
-            nF.Neu(automatisch ? "Setzt das unterbrochene Indexieren fort" : "Startet", false);
+            nPause = false;
+            bool warPausiert = File.Exists(PauseDatei);
+            try { File.Delete(PauseDatei); } catch { }
+            nIndex.Text = "Indexieren";
+            nF.Pausiert = false;
+            nF.Neu(automatisch ? "Setzt das unterbrochene Indexieren fort" : warPausiert ? "Setzt das pausierte Einlesen fort" : "Startet", false);
             Beschaeftigt(true, true);
             nFortschritt.ForeColor = Design.Gedaempft;
             string index = IndexOrdner;
@@ -444,11 +506,11 @@ namespace ModellStarter
                 try
                 {
                     int ohneText;
-                    ergebnis = Bibliothek.Indexieren(ordner, index, pt, aus, nF, delegate { return nStop; }, neu, out ohneText);
+                    ergebnis = Bibliothek.Indexieren(ordner, index, pt, aus, nF, Halt, neu, out ohneText);
                     if (!nStop && ocr && ohneText > 0)
                     {
                         // gescannte PDFs gleich hinterher erkennen
-                        string o = Texterkennung.Lauf(programmOrdner, index, ordner, pt, nF, delegate { return nStop; });
+                        string o = Texterkennung.Lauf(programmOrdner, index, ordner, pt, nF, Halt);
                         if (o != null) ergebnis += "\n" + o;
                     }
                     else if (!nStop && ohneText > 0 && !ocr)
