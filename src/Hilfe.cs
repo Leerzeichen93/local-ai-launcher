@@ -1,0 +1,435 @@
+﻿// Hilfe.cs
+// Erklärungen zu allen Einstellungen, das kleine Fragezeichen hinter jeder
+// Einstellung (Maus darüber oder anklicken) und der Reiter "Hilfe".
+
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Text;
+using System.Windows.Forms;
+
+namespace ModellStarter
+{
+    static class Hilfetexte
+    {
+        // Reihenfolge = Reihenfolge in der Hilfe-Übersicht
+        public static readonly List<KeyValuePair<string, string>> Parameter = new List<KeyValuePair<string, string>>();
+        static readonly Dictionary<string, string> nachName = new Dictionary<string, string>();
+
+        static void T(string name, string text)
+        {
+            Parameter.Add(new KeyValuePair<string, string>(name, text));
+            nachName[name] = text;
+        }
+
+        public static string Zu(string name)
+        {
+            string t;
+            return nachName.TryGetValue(name, out t) ? t : null;
+        }
+
+        static Hilfetexte()
+        {
+            T("Kontext (-c)",
+                "Wie viel Text das Modell auf einmal im Blick hat: Aufgabe, gelesene Dateien, bisheriges Gespräch und Antwort. "
+                + "Gemessen in Tokens (ein Token ist ungefähr ein Wortteil).\n\n"
+                + "Mehr Kontext erlaubt längere Sitzungen in Claude Code, braucht aber mehr Grafikspeicher für den Zwischenspeicher (KV-Cache). "
+                + "Für Claude Code sind mindestens 64 K sinnvoll.\n\n"
+                + "Lädt das Modell nicht oder wird es sehr langsam, zuerst hier verkleinern. Claude Code bekommt automatisch denselben Wert.");
+            T("GPU-Schichten (-ngl)",
+                "Wie viele Schichten des Modells auf der Grafikkarte gerechnet werden.\n\n"
+                + "Automatisch (empfohlen): llama.cpp legt so viel auf die Grafikkarte, wie in den Grafikspeicher passt.\n\n"
+                + "Fester Wert: Mehr Schichten auf der GPU machen das Modell schneller, brauchen aber mehr Grafikspeicher. "
+                + "Sind es zu viele, bricht das Laden mit einem Speicherfehler ab. 0 rechnet alles auf der CPU.");
+            T("MoE-Experten auf CPU",
+                "Nur für MoE-Modelle wie Qwen4-35B-A3B. Die Experten der ersten N Schichten bleiben im Arbeitsspeicher und werden von der CPU gerechnet.\n\n"
+                + "Das spart viel Grafikspeicher, damit mehr Kontext auf die Grafikkarte passt. Dafür wird das Schreiben etwas langsamer.\n\n"
+                + "Nur einschalten, wenn das Modell sonst nicht in den Grafikspeicher passt.");
+            T("Ladeart (--load-mode)",
+                "Wie die Modelldatei in den Speicher kommt.\n\n"
+                + "Ganz in den RAM laden: Die Datei wird beim Start komplett gelesen. Der Start dauert länger, danach läuft alles gleichmäßig schnell.\n\n"
+                + "Nur einblenden (mmap): Startet schneller, Teile werden erst bei Bedarf von der Festplatte geholt. Der erste Lauf ist deshalb zäh.\n\n"
+                + "Im RAM festhalten (mlock): Wie ganz laden, zusätzlich darf Windows nichts davon auslagern. Braucht genug freien Arbeitsspeicher.");
+            T("Flash Attention (-fa)",
+                "Ein Rechenverfahren, das Speicher spart und meist schneller ist.\n\n"
+                + "Es ist nötig, damit der KV-Cache als q8_0 oder q4_0 gespeichert werden kann. "
+                + "An ist für aktuelle NVIDIA-Karten empfohlen. Automatisch lässt llama.cpp entscheiden.");
+            T("KV-Cache-Typ (-ctk/-ctv)",
+                "In welchem Format der Zwischenspeicher des Gesprächs im Grafikspeicher liegt.\n\n"
+                + "q8_0 braucht etwa halb so viel Platz wie f16, fast ohne Qualitätsverlust. Damit passt doppelt so viel Kontext.\n\n"
+                + "f16 ist minimal genauer. q4_0 spart noch mehr, kann bei langen Texten aber Fehler verursachen.");
+            T("Batch (-b)",
+                "Wie viele Tokens der Aufgabe der Server auf einmal annimmt (logische Stapelgröße).\n\n"
+                + "Größere Werte können das Einlesen langer Aufgaben beschleunigen. Meist reicht der Standard.");
+            T("Mikro-Batch (-ub)",
+                "Wie viele Tokens die Grafikkarte in einem Rechenschritt verarbeitet.\n\n"
+                + "Größere Werte (z. B. 1024 oder 2048) beschleunigen oft das Einlesen langer Texte, etwa wenn Claude Code viele Dateien schickt. "
+                + "Sie brauchen aber mehr Grafikspeicher. Der Wert darf nicht größer sein als Batch.");
+            T("Plätze (-np)",
+                "Wie viele Anfragen der Server gleichzeitig bearbeiten kann. Der Kontext wird auf die Plätze aufgeteilt: "
+                + "Bei 131072 Tokens und 2 Plätzen hat jeder Platz 65536.\n\n"
+                + "Claude Code schickt manchmal kleine Nebenanfragen. Mit 2 Plätzen überschreiben die nicht den Zwischenspeicher des Hauptgesprächs, "
+                + "das spart Wartezeit. Claude Code bekommt automatisch den Kontext pro Platz.");
+            T("MTP (--spec-type draft-mtp)",
+                "Vorausschreiben (Multi-Token-Prediction): Zusatzschichten im Modell raten die nächsten Tokens, das Hauptmodell prüft sie in einem Schritt.\n\n"
+                + "Jeder Treffer spart Zeit. Das Schreiben wird oft deutlich schneller, die Antwort bleibt gleich gut.\n\n"
+                + "Geht nur bei Modellen mit MTP-Schichten, z. B. Qwen4. Die Trefferquote zeigt der Benchmark.");
+            T("Tiefe (--spec-draft-n-max)",
+                "Wie viele Tokens pro Schritt vorausgeraten werden.\n\n"
+                + "Mehr kann schneller sein, wenn viel getroffen wird. Bei vielen Fehlversuchen wird es langsamer. "
+                + "Meist sind 2 oder 3 am besten. Am besten mit dem Benchmark vergleichen.");
+            T("Chat-Vorlage (--chat-template-file)",
+                "Die Vorlage legt fest, wie Gespräch, Systemanweisung und Werkzeugaufrufe für das Modell aufbereitet werden. "
+                + "Normalerweise steckt sie schon in der GGUF-Datei.\n\n"
+                + "Manche Modelle (Qwen 3.5, 3.6, 3.8) brauchen eine korrigierte Vorlage, sonst meldet Claude Code Fehler 500 "
+                + "„System message must be at the beginning“.");
+            T("Denkmodus (--reasoning)",
+                "Ob das Modell vor der Antwort erst nachdenkt.\n\n"
+                + "An: gründlicher bei schwierigen Aufgaben, aber langsamer und mit mehr Tokens. Aus: antwortet direkt. "
+                + "Automatisch: Die Chat-Vorlage des Modells entscheidet.");
+            T("Denkformat (--reasoning-format)",
+                "Wie der Server das Nachdenken zurückgibt.\n\n"
+                + "Getrennt (deepseek): Das Denken kommt in einem eigenen Feld, Claude Code und die Weboberfläche zeigen es getrennt an.\n\n"
+                + "Im Antworttext (none): Das Denken steht mit <think> im normalen Text. Für Claude Code ist Standard richtig.");
+            T("Sampling",
+                "Sampling bestimmt, wie das Modell aus den möglichen nächsten Wörtern auswählt.\n\n"
+                + "Aus: Es gelten die Standardwerte von llama.cpp und dem Modell. Ein: Die vier Werte darunter werden beim Serverstart gesetzt.");
+            T("Temperatur (--temp)",
+                "Wie zufällig das Modell Wörter wählt.\n\n"
+                + "Niedrig (0,2 bis 0,6): vorhersehbarer, gut für Code. Hoch (1,0 und mehr): abwechslungsreicher, aber mehr Fehler. "
+                + "Die Modellhersteller empfehlen meist einen Wert, oft zwischen 0,6 und 1,0.");
+            T("Top-p (--top-p)",
+                "Das Modell wählt nur aus den wahrscheinlichsten Wörtern, die zusammen diesen Anteil ausmachen.\n\n"
+                + "0,95 heißt: nur aus den obersten 95 %. Kleiner ist vorsichtiger, 1 schaltet es aus.");
+            T("Top-k (--top-k)",
+                "Das Modell wählt nur aus den k wahrscheinlichsten Wörtern.\n\n20 bis 40 ist üblich, 0 schaltet es aus.");
+            T("Min-p (--min-p)",
+                "Wörter, deren Wahrscheinlichkeit unter diesem Anteil des besten Worts liegt, fallen weg.\n\n"
+                + "0,05 entfernt unsinnige Ausreißer. 0 schaltet es aus.");
+            T("Port",
+                "Die Nummer, unter der der Server erreichbar ist: http://127.0.0.1:Port.\n\n"
+                + "Nur ändern, wenn 8080 schon von einem anderen Programm belegt ist. Claude Code und die Weboberfläche bekommen den Port automatisch. "
+                + "Der Server ist nur auf diesem Rechner erreichbar, nicht im Netzwerk.");
+            T("Weitere Parameter",
+                "Für llama-server-Parameter, die oben keinen eigenen Schalter haben, z. B. --threads 8 (Anzahl der CPU-Kerne).\n\n"
+                + "Modell, Alias, Host und Port setzt der Starter selbst, diese werden abgelehnt. "
+                + "Was genau herauskommt, zeigt die Kommandozeile unten im Fenster.");
+            T("Antwort höchstens",
+                "Obergrenze für die Länge der Antwort im Benchmark, das Nachdenken zählt mit.\n\n"
+                + "Ist sie zu klein, wird die Antwort abgeschnitten. 16384 reicht für ein vollständiges Programm wie das Snake-Spiel.");
+            T("Durchläufe je Modell",
+                "Wie oft die Aufgabe pro Modell wiederholt wird. Mehrere Durchläufe zeigen, wie stark die Werte schwanken. "
+                + "Jeder Durchlauf beginnt ohne Zwischenspeicher, also von null.");
+            T("Server jedes Mal neu laden",
+                "Startet den Server vor jedem Durchlauf neu. So beginnt jeder Lauf mit frisch geladenem Modell, "
+                + "der Benchmark dauert aber länger. Aus: Der Server bleibt für alle Durchläufe eines Modells geladen.");
+            T("Art des Benchmarks",
+                "Einzelaufgabe: Der Text im Feld „Aufgabe“ geht an das Modell. Gemessen werden Tempo, Tokens und Speicher, die Qualität bewertest du selbst.\n\n"
+                + "Aufgabenpaket mit Punkten: Mehrere schwere Aufgaben mit bekannter Lösung (Rechnen, Logik, Wissen, Code, Spiel-Code, Denkfreiheit) laufen nacheinander. "
+                + "Der Starter prüft jede Antwort automatisch und vergibt Punkte. So lässt sich vergleichen, welches Modell oder welche Quantisierung klüger ist.\n\n"
+                + "Das Paket steht in benchmarks\\aufgabenpaket.txt und lässt sich mit „Aufgabenpaket bearbeiten“ ändern und erweitern. "
+                + "Code-Aufgaben brauchen Python 3 auf dem Rechner, sonst werden sie übersprungen. Dabei wird Code ausgeführt, den das Modell geschrieben hat.");
+            T("Temperatur",
+                "Wie zufällig das Modell antwortet. 0 = immer das wahrscheinlichste Wort, höher = abwechslungsreicher.\n\n"
+                + "Für faire Vergleiche alle Läufe mit derselben Temperatur und demselben Seed machen. 0,6 passt gut für Denkmodelle wie Qwen. "
+                + "-1 = Vorgabe des Servers (Reiter Server) verwenden.");
+            T("Seed",
+                "Startwert für den Zufall. Mit gleichem Seed, gleicher Temperatur und gleichen Einstellungen antwortet dasselbe Modell meist gleich. "
+                + "So hängt ein Unterschied zwischen zwei Modellen am Modell und nicht am Würfelglück.\n\n"
+                + "-1 = jedes Mal zufällig. Mehrere Durchläufe mit zufälligem Seed zeigen dagegen, wie stark ein Modell schwankt.");
+        }
+
+        // Text für einen Tooltip in Zeilen umbrechen
+        public static string Umbrechen(string text, int breite)
+        {
+            StringBuilder sb = new StringBuilder();
+            foreach (string absatz in text.Split('\n'))
+            {
+                int zeile = 0;
+                foreach (string wort in absatz.Split(' '))
+                {
+                    if (wort.Length == 0) continue;
+                    if (zeile > 0 && zeile + wort.Length + 1 > breite) { sb.Append('\n'); zeile = 0; }
+                    else if (zeile > 0) { sb.Append(' '); zeile++; }
+                    sb.Append(wort);
+                    zeile += wort.Length;
+                }
+                sb.Append('\n');
+            }
+            return sb.ToString().TrimEnd('\n');
+        }
+    }
+
+    // Kleines Fragezeichen: Maus darüber zeigt die Erklärung, Klick öffnet sie als Blase
+    class Fragezeichen : Control
+    {
+        static readonly ToolTip tip = NeuerTip();
+        readonly string titel, text;
+        bool ueber;
+
+        static ToolTip NeuerTip()
+        {
+            ToolTip t = new ToolTip();
+            t.AutoPopDelay = 30000;
+            t.InitialDelay = 300;
+            t.ReshowDelay = 100;
+            return t;
+        }
+
+        public Fragezeichen(string titel, string text)
+        {
+            this.titel = titel;
+            this.text = text;
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            Size = new Size(Design.S(20), Design.S(20));
+            Margin = new Padding(Design.S(6), Design.S(2), 0, 0);
+            Cursor = Cursors.Help;
+            tip.SetToolTip(this, Hilfetexte.Umbrechen(text, 70));
+        }
+
+        Color Untergrund()
+        {
+            for (Control c = Parent; c != null; c = c.Parent)
+                if (c.BackColor.A == 255) return c.BackColor;
+            return Design.Weiss;
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { ueber = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { ueber = false; Invalidate(); base.OnMouseLeave(e); }
+
+        protected override void OnClick(EventArgs e)
+        {
+            base.OnClick(e);
+            tip.Hide(this);
+            HilfeBlase.Zeigen(this, titel, text);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.Clear(Untergrund());
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            Rectangle r = new Rectangle(1, 1, Width - 3, Height - 3);
+            using (SolidBrush b = new SolidBrush(ueber ? Design.AkzentHell : Design.Weiss)) g.FillEllipse(b, r);
+            using (Pen p = new Pen(ueber ? Design.Akzent : Design.Linie2, Design.S(1))) g.DrawEllipse(p, r);
+            TextRenderer.DrawText(g, "?", Design.SchriftHalbfett(13), ClientRectangle, Design.AkzentText,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        }
+    }
+
+    // Erklärung als kleine Blase neben dem Fragezeichen; schließt sich beim Wegklicken
+    class HilfeBlase : Form
+    {
+        public static void Zeigen(Control neben, string titel, string text)
+        {
+            HilfeBlase b = new HilfeBlase(titel, text);
+            Point p = neben.PointToScreen(new Point(0, neben.Height + Design.S(6)));
+            Rectangle bild = Screen.FromControl(neben).WorkingArea;
+            if (p.X + b.Width > bild.Right) p.X = bild.Right - b.Width - Design.S(8);
+            if (p.Y + b.Height > bild.Bottom) p.Y = neben.PointToScreen(Point.Empty).Y - b.Height - Design.S(6);
+            if (p.X < bild.Left) p.X = bild.Left;
+            if (p.Y < bild.Top) p.Y = bild.Top;
+            b.Location = p;
+            b.Show(neben.FindForm());
+        }
+
+        HilfeBlase(string titel, string text)
+        {
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            StartPosition = FormStartPosition.Manual;
+            BackColor = Design.Weiss;
+            KeyPreview = true;
+
+            TableLayoutPanel t = new TableLayoutPanel();
+            t.ColumnCount = 1;
+            t.AutoSize = true;
+            t.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            t.BackColor = Design.Weiss;
+            t.Padding = new Padding(Design.S(18), Design.S(14), Design.S(18), Design.S(16));
+            Label k = Design.Text(titel, 14, Design.Tinte, true);
+            k.Margin = new Padding(0, 0, 0, Design.S(6));
+            t.Controls.Add(k);
+            Label l = Design.Text(text, 14, Design.Tinte2, false);
+            l.MaximumSize = new Size(Design.S(400), 0);
+            t.Controls.Add(l);
+            Controls.Add(t);
+            AutoSize = true;
+            AutoSizeMode = AutoSizeMode.GrowAndShrink;
+
+            foreach (Control c in new Control[] { this, t, k, l }) c.Click += delegate { Close(); };
+            KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Escape) Close(); };
+            Deactivate += delegate { Close(); };
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            using (Pen p = new Pen(Design.Linie2)) e.Graphics.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
+        }
+
+        protected override void OnLayout(LayoutEventArgs e) { base.OnLayout(e); Invalidate(); }
+    }
+
+    // Reiter "Hilfe"
+    class HilfeSeite : Panel
+    {
+        readonly TableLayoutPanel spalte = new TableLayoutPanel();
+        readonly List<Label> absaetze = new List<Label>();
+
+        public HilfeSeite()
+        {
+            AutoScroll = true;
+            BackColor = Design.Hintergrund;
+            spalte.Dock = DockStyle.Top;
+            spalte.AutoSize = true;
+            spalte.ColumnCount = 1;
+            spalte.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            spalte.BackColor = Design.Hintergrund;
+            Controls.Add(spalte);
+
+            Karte k;
+            if (Plattform.IstLinux)
+            {
+                k = NeueKarte("Einrichtung auf einem neuen Rechner", "Gilt für gängige Linux-Systeme (Ubuntu, Debian, Mint, Fedora, Arch). Ausführlich in EINRICHTUNG.txt im Ordner des Starters.");
+                Absatz(k, "1.  Mono einmal installieren, z. B. unter Ubuntu, Debian oder Mint mit: sudo apt install mono-complete");
+                Absatz(k, "2.  Einen Ordner anlegen, z. B. ~/ki, darin die Ordner llama, modelle und starter.");
+                Absatz(k, "3.  llama.cpp von github.com/ggml-org/llama.cpp/releases laden (Linux-Datei, mit Grafikkarte die Vulkan-Version) und in den Ordner llama entpacken. Der Starter findet llama-server auch in Unterordnern wie build/bin.");
+                Absatz(k, "4.  Modelle als .gguf-Dateien (z. B. von huggingface.co) in den Ordner modelle legen. Unterordner sind erlaubt, Dateien nicht umbenennen.");
+                Absatz(k, "5.  Den Starter nach starter entpacken und starter.sh ausführen. Danach steht der Modell-Starter auch im Anwendungsmenü.");
+                Absatz(k, "6.  Optional Claude Code: werkzeuge/claude-code-installieren.sh ausführen, danach den Starter neu öffnen.");
+            }
+            else
+            {
+                k = NeueKarte("Einrichtung auf einem neuen Rechner", "Gilt für jeden Windows-10/11-Rechner mit 64 Bit. Ausführlich in EINRICHTUNG.txt im Ordner des Starters.");
+                Absatz(k, "1.  Einen Ordner anlegen, z. B. D:\\ki, darin die Ordner llama, modelle und starter.");
+                Absatz(k, "2.  llama.cpp von github.com/ggml-org/llama.cpp/releases laden: NVIDIA die CUDA-ZIP (plus passende cudart-ZIP), AMD oder Intel die Vulkan-ZIP, ohne Grafikkarte die CPU-ZIP. In den Ordner llama entpacken, sodass llama-server.exe direkt darin liegt.");
+                Absatz(k, "3.  Modelle als .gguf-Dateien (z. B. von huggingface.co) in den Ordner modelle legen. Unterordner sind erlaubt, Dateien nicht umbenennen.");
+                Absatz(k, "4.  Den Starter nach starter entpacken und build.cmd doppelklicken. Wurde der Starter samt ModellStarter.exe kopiert, entfällt das.");
+                Absatz(k, "5.  ModellStarter.exe starten. Fehlt etwas, öffnet sich „Ordner und Programme“ zum Auswählen.");
+                Absatz(k, "6.  Optional Claude Code: starter\\werkzeuge\\claude-code-installieren.cmd doppelklicken, danach den Starter neu öffnen.");
+            }
+            FlowLayoutPanel einrKnoepfe = new FlowLayoutPanel();
+            einrKnoepfe.AutoSize = true;
+            einrKnoepfe.BackColor = Design.Weiss;
+            einrKnoepfe.Margin = new Padding(0, Design.S(4), 0, 0);
+            Knopf anleitung = new Knopf("Einrichtungsanleitung öffnen", KnopfArt.Sekundaer);
+            anleitung.Click += delegate { DateiOeffnen(System.IO.Path.Combine(Application.StartupPath, "EINRICHTUNG.txt")); };
+            Knopf werkzeuge = new Knopf("Ordner „werkzeuge“ öffnen", KnopfArt.Sekundaer);
+            werkzeuge.Click += delegate { DateiOeffnen(System.IO.Path.Combine(Application.StartupPath, "werkzeuge")); };
+            einrKnoepfe.Controls.Add(anleitung);
+            einrKnoepfe.Controls.Add(werkzeuge);
+            k.Inhalt.Controls.Add(einrKnoepfe);
+
+            k = NeueKarte("Erste Schritte", "So kommst du in vier Schritten vom Modell zur Antwort.");
+            Absatz(k, "1.  Links in der Liste ein Modell anklicken.");
+            Absatz(k, "2.  Im Reiter „Server“ die Einstellungen prüfen. Die Standardwerte passen meistens. Jede Einstellung hat ein Fragezeichen mit Erklärung.");
+            Absatz(k, "3.  Oben „Server starten“ drücken. Der Reiter „Log“ zeigt, wie das Modell geladen wird. Steht oben „Bereit“, ist der Server fertig.");
+            Absatz(k, "4.  „Weboberfläche öffnen“ zum Chatten im Browser, oder „Claude Code starten“, damit die KI im Projektordner programmiert.");
+            Absatz(k, "Einstellungen merkt sich der Starter je Modell. „Standardwerte für dieses Modell“ (ganz unten im Reiter „Server“) setzt sie zurück.");
+
+            k = NeueKarte("Die Reiter", null);
+            Eintrag(k, "Server", "Alle Einstellungen für llama-server als Schalter, Listen und Regler. Unten im Fenster steht die fertige Kommandozeile, „Kopieren“ legt sie in die Zwischenablage.");
+            Eintrag(k, "Chat", "Chatfenster direkt im Starter, wie bei claude.ai: links die gespeicherten Chats, rechts der Verlauf. Einen alten Chat anklicken und einfach weiterschreiben, auch nach einem Neustart von Modell oder Starter und auch mit einem anderen Modell. Enter sendet, Umschalt+Enter macht eine neue Zeile. „Gedächtnis mitschicken“ gibt dem Modell den Text aus dem Reiter „Gedächtnis“ mit. Die Chats liegen im Ordner chats neben dem Starter. Die Gedanken des Modells lassen sich per Klick auf- und zuklappen. Unten stehen Token pro Sekunde, Anzahl Token und der genutzte Kontext, dieselben Werte auch klein unter jeder Antwort. Rechtsklick kopiert Text.");
+            Eintrag(k, "Claude Code", "Projektordner wählen (oder einen Ordner auf die Karte ziehen) und eine neue Sitzung starten. Kontext und Port übernimmt der Starter automatisch. Unter „Frühere Sitzungen“ stehen alle bisherigen Unterhaltungen mit Datum und Projekt: „Weiterführen“ öffnet sie wieder mit dem ganzen Verlauf (claude --resume), „Letzte im Projektordner fortsetzen“ nimmt die jüngste. „Umbenennen“ vergibt einen Namen für die Liste, „Löschen“ verschiebt nach claude-daten\\sitzungen-geloescht.");
+            Eintrag(k, "Terminal", "Ist im Reiter „Claude Code“ der Schalter „Im Starter anzeigen“ an, läuft Claude Code hier im Starter statt in einem eigenen Fenster. Mehrere Sitzungen gleichzeitig sind möglich, oben umschalten. In das schwarze Feld klicken, dann tippen. „In eigenem Fenster“ löst eine Sitzung heraus, „Sitzung beenden“ beendet sie (weiterführen geht später trotzdem).");
+            Eintrag(k, "Werkzeuge", "Was Claude Code darf: je Werkzeug (Dateien lesen, ändern, Befehle, Webseiten) und je Programm (Git, Python, pip, Node.js, curl, Löschen) die Stufe Aus, Fragt oder Erlaubt. Unter „Programme auf diesem Rechner“ sucht der Starter Android SDK, Android Studio, Java, Gradle, .NET und mehr selbst; liegt etwas woanders, „Ordner wählen …“. Deren Ordner bekommt Claude Code beim Start mit. „Websuche im Internet“ lässt Claude Code mit dem lokalen Modell im Internet suchen und Webseiten lesen (DuckDuckGo ohne Konto, Brave mit Schlüssel oder SearXNG). Unten steht, mit welchen Schaltern Claude Code startet. Gilt ab dem nächsten Start von Claude Code.");
+            Eintrag(k, "Gedächtnis", "Langzeitgedächtnis für Claude Code: ein Text (CLAUDE.md), den Claude Code bei jedem Start liest, mit Sprache, Vorlieben und Arbeitsweise. Die Hardware trägt der Starter auf Wunsch selbst ein. Darunter die Vorlagen (Skills), z. B. das Design „Navy Präzision“: anlegen, bearbeiten, ein- und ausschalten. Ganz unten das Nachschlagewerk (siehe unten).");
+            Eintrag(k, "Benchmark", "Eine feste Aufgabe oder ein ganzes Aufgabenpaket an ein oder mehrere Modelle schicken und Geschwindigkeit, Tokens, Dauer und Speicher vergleichen. Beim Aufgabenpaket prüft der Starter die Antworten selbst und zeigt die Punkte in der Vergleichstabelle. Temperatur und Seed sorgen für vergleichbare Läufe. „Mitlesen“ zeigt die Antwort live. Einzelne oder abgebrochene Läufe lassen sich in der Tabelle löschen.");
+            Eintrag(k, "Log", "Die Ausgabe von llama-server in Farbe. Fehler sind rot, Warnungen gelb. Jeder Start wird zusätzlich im Ordner logs gespeichert.");
+            Eintrag(k, "Hilfe", "Diese Seite. Mit der Taste F1 kommst du jederzeit hierher.");
+
+            k = NeueKarte("Zwei Engines: llama.cpp und Strata", "Links über der Modellliste unter „Engine“ wählen.");
+            Eintrag(k, "llama.cpp", "Startet beliebige .gguf-Dateien aus dem Modellordner. Alle Einstellungen im Reiter „Server“ gelten nur hierfür.");
+            Eintrag(k, "Strata", "Eine eigene, schnelle Engine (github.com/Niko1221/Strata) mit abgestimmten Modellpaketen, z. B. Qwen4-35B-A3B. Strata lädt das gewählte Paket beim ersten Start selbst herunter; eigene .gguf-Dateien laufen damit nicht, dafür bleibt llama.cpp. Einstellbar sind Modellfamilie, Modellpaket, Port, Kontext für Claude Code, ein API-Schlüssel und weitere Parameter. Die Werte stehen in strata.ini.");
+            Eintrag(k, "Strata installieren und aktualisieren", "„Strata installieren“ startet das offizielle Installationsskript in einem PowerShell-Fenster; dort ggf. Fragen beantworten und am Ende Enter drücken. Danach heißt der Knopf „Strata aktualisieren“ (strata update). Findet der Starter strata.exe nicht, mit „strata.exe …“ selbst wählen.");
+            Eintrag(k, "Auswahl prüfen", "Zeigt in einem eigenen Fenster, was Strata für Familie und Paket laden würde (strata launch --plan), ohne etwas zu starten. Bei unbekanntem Namen nennt Strata dort die möglichen.");
+            Eintrag(k, "Vergleichen", "Ist Strata installiert, steht die Strata-Auswahl im Reiter „Benchmark“ mit in der Modellliste. So lassen sich beide Engines in einer Serie mit derselben Aufgabe vergleichen; der Starter wechselt die Engine dabei selbst.");
+
+            k = NeueKarte("Nachschlagewerk und PDF in Markdown", "Reiter „Gedächtnis“, Karte „Nachschlagewerk“.");
+            Eintrag(k, "Wozu", "Claude Code sucht in deinem eigenen Ordner mit Normen, Fachliteratur und Datenblättern und zitiert mit Dateiname und Seite. Alles bleibt auf dem Rechner.");
+            Eintrag(k, "Einrichten", "Einmal „PDF-Werkzeug installieren“ (lädt Poppler mit pdftotext nach werkzeuge\\poppler und die Datenbank sqlite3.dll). Dann den PDF-Ordner wählen und „Indexieren“ drücken. Danach liest „Indexieren“ nur neue und geänderte Dateien. „Neu aufbauen“ liest alles noch einmal.");
+            Eintrag(k, "Große Sammlungen", "Der Index liegt auf der Festplatte (nachschlagewerk\\nachschlagewerk.db), nicht im Arbeitsspeicher. Auch 70 GB PDFs gehen. „Dauer schätzen“ zählt vorher die Dateien, liest eine Stichprobe und sagt, wie lange es etwa dauert und wie viel Platz der Index braucht. Beim Indexieren zeigt ein Balken den Fortschritt mit Restzeit. „Abbrechen“ hält an, „Indexieren“ macht später dort weiter. Wird der Starter mittendrin geschlossen, macht er beim nächsten Start von selbst weiter.");
+            Eintrag(k, "Unterordner ausschließen", "„Unterordner …“ nimmt einen Ordner aus dem Nachschlagewerk heraus (z. B. Privates oder Doppeltes). Schon gelesene Dateien daraus fallen beim nächsten „Indexieren“ aus dem Index.");
+            Eintrag(k, "Für Claude Code", "Stufe Aus, Fragt oder Erlaubt. Claude Code bekommt die Werkzeuge library_search (suchen), library_read (Seiten lesen), library_list (Dateien auflisten) und pdf_to_markdown. Gilt ab dem nächsten Start von Claude Code.");
+            Eintrag(k, "PDF in Markdown", "„PDFs umwandeln …“ oder „Ganzen Ordner umwandeln …“ legt neben jede PDF (oder in einen gewählten Ordner) eine .md-Datei mit Überschriften und Seitenmarken. Das lesen Modelle schneller. Claude Code kann das bei Bedarf auch selbst. Liegt die PDF außerhalb des Nachschlagewerks, wird sie gleich mit durchsuchbar.");
+            Eintrag(k, "Gescannte PDFs", "PDFs, die nur Bilder enthalten, haben keinen Text. Der Starter erkennt sie beim Indexieren, „Gescannte PDFs anzeigen“ listet sie (auch Dateien, die nicht lesbar waren).");
+            Eintrag(k, "Texterkennung", "„Texterkennung installieren“ lädt Tesseract mit deutschen und englischen Sprachdaten (Windows fragt dabei nach Administrator-Rechten). Danach werden gescannte PDFs nach jedem Indexieren automatisch im Hintergrund gelesen und durchsuchbar, etwa 2 bis 5 Sekunden je Seite. Jede erkannte Seite wird gespeichert, nichts wird doppelt erkannt. Der Schalter darüber schaltet das Automatische aus.");
+
+            k = NeueKarte("Ordner und andere Rechner", null);
+            Absatz(k, "Der Starter sucht llama-server.exe, die Modelle und Claude Code selbst: in seinem Ordner, im Ordner darüber und in den Nachbarordnern (z. B. llama, llama.cpp, modelle, models). Modelle in Unterordnern werden mitgelesen.");
+            Absatz(k, "Unter der Modellliste zeigt „Ordner …“, was gefunden wurde. Dort lässt sich jeder Pfad von Hand wählen, „Automatisch“ sucht wieder selbst.");
+            Absatz(k, "Eine neue Version des Starters spielt „Aktualisieren …“ unten mit „Neue Version aus ZIP einspielen …“ ein: ZIP wählen, der Starter baut sich neu und startet wieder. Einstellungen, Freigaben, Profile und Benchmarks bleiben.");
+            Absatz(k, "„Aktualisieren …“ zeigt die installierte und die neueste Version von llama.cpp und Claude Code und installiert Updates. Vorgeschlagen ist der Ordner der bisherigen Version, mit „Wählen …“ geht jeder andere. Bei llama.cpp bleibt die alte Version als Sicherung im Ordner „…-alt“, Modelle im Ordner werden nicht angefasst.");
+            Absatz(k, "Für einen anderen Rechner den ganzen Ordner „starter“ mitkopieren und neben den llama-Ordner legen. Es gibt ihn für Windows 10/11 (64 Bit) und für Linux (mit Mono). Ohne NVIDIA-Grafikkarte fehlt nur die Anzeige des Grafikspeichers.");
+
+            k = NeueKarte("Wenn etwas nicht klappt", null);
+            Eintrag(k, "„Port belegt“", "Ein anderer Server läuft schon auf diesem Port. Der Starter bietet an, ihn zu beenden. Sonst unter „Sonstiges“ einen anderen Port wählen.");
+            Eintrag(k, "Laden bricht mit Speicherfehler ab", "Der Grafikspeicher reicht nicht. Nacheinander probieren: Kontext verkleinern, KV-Cache auf q8_0, „MoE-Experten auf CPU“ einschalten, GPU-Schichten auf Automatisch.");
+            Eintrag(k, "Sehr langsam", "Im Log nachsehen, wie viele Schichten auf der GPU liegen („offloaded“). Liegt zu viel auf der CPU, Kontext verkleinern oder MoE-Experten auf CPU nutzen. Ladeart „Ganz in den RAM laden“ verhindert einen zähen ersten Lauf.");
+            Eintrag(k, "Claude Code meldet Fehler 500", "Bei „System message must be at the beginning“ die eigene Chat-Vorlage einschalten (Reiter Server, Karte „Chat und Denken“).");
+            Eintrag(k, "Strata bleibt bei „Lädt“", "Beim ersten Start lädt Strata das Modellpaket herunter, das kann je nach Leitung lange dauern; der Fortschritt steht im Reiter „Log“. Meldet Strata einen unbekannten Namen, mit „Auswahl prüfen“ die richtigen Namen ansehen.");
+            Eintrag(k, "Nachschlagewerk findet nichts", "Im Reiter „Gedächtnis“ mit „Probesuche“ testen. Steht dort „0 Seiten“ oder „ohne Text“, fehlt das PDF-Werkzeug oder die PDFs sind gescannt (dann „Texterkennung installieren“).");
+            Eintrag(k, "Terminal bleibt leer", "Klappt das Einbetten auf einem Rechner nicht, öffnet sich Claude Code wie früher in einem eigenen Fenster; der Reiter „Log“ sagt dann Bescheid. Den Schalter „Im Starter anzeigen“ kannst du auch ausschalten.");
+            Eintrag(k, "Chat antwortet nicht", "Der Server muss laufen (oben „Bereit“). Die Frage steht nach einem Fehler wieder im Eingabefeld und kann noch einmal gesendet werden. Sehr lange Chats können den Kontext sprengen (unten steht, wie viel schon belegt ist); dann einen neuen Chat beginnen oder im Reiter „Server“ den Kontext erhöhen.");
+            Eintrag(k, "SearXNG einrichten", "Reiter „Werkzeuge“, Karte „Websuche im Internet“, Anbieter „SearXNG“: Der Knopf „SearXNG einrichten“ macht alles selbst. Fehlt Docker Desktop, bietet er die Installation an (danach Windows neu starten und Docker Desktop einmal öffnen). Dann startet er SearXNG mit JSON-Ausgabe auf einem freien Port ab 8888, nur für diesen Rechner und mit Neustart-Automatik, trägt die Adresse ein und testet die Suche. Die Einstellungen liegen in searxng\\settings.yml neben dem Starter.");
+            Eintrag(k, "Claude Code startet nicht", "Unter „Ordner …“ prüfen, ob Claude Code gefunden wird. Claude Code muss auf dem Rechner installiert sein.");
+            Eintrag(k, "Benchmark-Tabelle lässt sich nicht ändern", "ergebnisse.csv ist wahrscheinlich in Excel oder einer anderen Tabellenkalkulation geöffnet. Dort schließen und noch einmal versuchen.");
+
+            k = NeueKarte("Alle Einstellungen erklärt", "Dieselben Texte wie hinter den Fragezeichen.");
+            foreach (KeyValuePair<string, string> p in Hilfetexte.Parameter) Eintrag(k, p.Key, p.Value);
+
+            Resize += delegate { Umbrechen(); };
+        }
+
+        void DateiOeffnen(string pfad)
+        {
+            if (!System.IO.File.Exists(pfad) && !System.IO.Directory.Exists(pfad))
+            {
+                Hinweisfenster.Show(this, "Nicht gefunden:\n" + pfad, "Hilfe", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            try { if (System.IO.Directory.Exists(pfad)) Plattform.OrdnerOeffnen(pfad); else Plattform.TextOeffnen(pfad); }
+            catch (Exception ex) { Hinweisfenster.Show(this, ex.Message, "Hilfe"); }
+        }
+
+        Karte NeueKarte(string titel, string untertitel)
+        {
+            Karte k = new Karte();
+            k.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
+            k.AutoSize = true;
+            k.Titel(titel, untertitel);
+            spalte.Controls.Add(k);
+            return k;
+        }
+
+        void Absatz(Karte k, string text)
+        {
+            Label l = Design.Text(text, 14, Design.Tinte, false);
+            l.Margin = new Padding(0, 0, 0, Design.S(8));
+            absaetze.Add(l);
+            k.Inhalt.Controls.Add(l);
+        }
+
+        void Eintrag(Karte k, string titel, string text)
+        {
+            Label t = Design.Text(titel, 14, Design.Tinte, true);
+            t.Margin = new Padding(0, Design.S(6), 0, Design.S(2));
+            k.Inhalt.Controls.Add(t);
+            Label l = Design.Text(text, 14, Design.Tinte2, false);
+            l.Margin = new Padding(0, 0, 0, Design.S(8));
+            absaetze.Add(l);
+            k.Inhalt.Controls.Add(l);
+        }
+
+        void Umbrechen()
+        {
+            int breite = Math.Max(Design.S(300), ClientSize.Width - Design.S(80));
+            breite = Math.Min(breite, Design.S(980));
+            spalte.SuspendLayout();
+            foreach (Label l in absaetze) l.MaximumSize = new Size(breite, 0);
+            spalte.ResumeLayout();
+        }
+    }
+}

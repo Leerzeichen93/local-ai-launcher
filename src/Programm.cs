@@ -1,0 +1,47 @@
+﻿// Programm.cs
+// Einstiegspunkt des Modell-Starters.
+
+using System;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+
+namespace ModellStarter
+{
+    static class Programm
+    {
+        [DllImport("user32.dll")]
+        static extern bool SetProcessDPIAware();
+
+        [STAThread]
+        static void Main()
+        {
+            // Scharfe Darstellung bei Windows-Skalierung (z. B. 150 %)
+            try { SetProcessDPIAware(); } catch { }
+
+            // neue sqlite3.dll vom letzten „PDF-Werkzeug installieren“ einsetzen (war da noch in Benutzung)
+            try
+            {
+                string neu = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "sqlite3.dll.neu");
+                if (System.IO.File.Exists(neu))
+                {
+                    string dll = neu.Substring(0, neu.Length - 4);
+                    if (System.IO.File.Exists(dll)) System.IO.File.Delete(dll);
+                    System.IO.File.Move(neu, dll);
+                }
+            }
+            catch { }
+            try { SqlDb.Laden(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "sqlite3.dll")); } catch { }
+
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+
+            Application.ThreadException += delegate(object s, System.Threading.ThreadExceptionEventArgs e)
+            {
+                Hinweisfenster.Show("Unerwarteter Fehler:\n\n" + e.Exception.ToString(),
+                    "Modell-Starter", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            };
+
+            Application.Run(new Hauptfenster(Konfiguration.Laden()));
+        }
+    }
+}

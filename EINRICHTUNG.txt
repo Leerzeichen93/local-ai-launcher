@@ -1,0 +1,93 @@
+Modell-Starter 1.6 – Einrichtung auf einem neuen Rechner
+=========================================================
+
+Für jeden Windows-Rechner (Windows 10 oder 11, 64 Bit). Es wird nichts in
+der Konsole eingetippt, alles geht mit Explorer und Doppelklick.
+
+1. Entpacken
+------------
+Die ZIP-Datei: Rechtsklick > Eigenschaften > unten "Zulassen" > OK.
+Dann Rechtsklick > "Alle extrahieren …" an einen Ort mit kurzem Pfad,
+z. B. C:\ki oder D:\ki. Es entsteht der Ordner "Modell-Starter".
+
+2. Bauen und starten
+--------------------
+Im Ordner build.cmd doppelklicken. Nach wenigen Sekunden steht dort
+"Fertig: ModellStarter.exe wurde erstellt." (.NET 4.8 ist in Windows 10/11
+schon enthalten, es muss nichts installiert werden.)
+Dann ModellStarter.exe doppelklicken.
+(Fragt Windows SmartScreen nach: "Weitere Informationen" > "Trotzdem
+ausführen". Das Programm hast du selbst gebaut.)
+Meldet build.cmd Fehler: Fenster abfotografieren und an Claude schicken.
+
+3. Erster Start: Systemprüfung
+------------------------------
+Beim ersten Start auf einem Rechner öffnet sich die Systemprüfung:
+- Grafikkarte wählen: Automatisch, NVIDIA, AMD, Intel oder nur CPU.
+- Der Starter prüft llama.cpp, Modelle, Speicher, Python, pygame und
+  Claude Code und zeigt grün / gelb / rot.
+- Fehlt etwas, fragt er: "Jetzt automatisch installieren?"
+    llama.cpp   neueste Version passend zur Grafikkarte von GitHub
+                (NVIDIA: CUDA + cudart, AMD/Intel: Vulkan), landet in
+                Modell-Starter\llama
+    Python      über winget
+    pygame      über pip (für das Snake-Spiel im Benchmark)
+    Claude Code offizieller Installer von Anthropic
+  Klappt etwas nicht, gibt es den Download-Link.
+- "Speichern und schließen". Später jederzeit über "Prüfen …" unter der
+  Modellliste.
+- Neuere Versionen von llama.cpp und Claude Code holt später der Knopf
+  "Aktualisieren …" unter der Modellliste. Der Ordner ist wählbar,
+  vorgeschlagen wird der Ordner der bisherigen Version.
+
+4. Modelle
+----------
+Der Starter findet Modelle automatisch:
+- in einem Ordner "modelle" oder "models" neben dem Starter,
+- im Modellordner von LM Studio (so wie in LM Studio eingestellt),
+- an üblichen Orten wie X:\ki\models oder X:\ki\modelle.
+Liegen sie woanders, öffnet sich das Fenster "Ordner und Programme":
+einmal den Ordner wählen, fertig.
+Neue Modelle gibt es als .gguf auf https://huggingface.co (Endung:
+Q4_K_M guter Kompromiss, Q5/Q6/Q8 genauer, aber größer). Geteilte Modelle
+(…-00001-of-00002.gguf) mit allen Teilen in denselben Ordner legen.
+
+5. Benutzen
+-----------
+Modell links anklicken > "Server starten" > warten bis "Bereit" >
+Reiter "Chat" (Chat direkt im Starter, alte Chats links anklicken und
+weiterschreiben) oder "Claude Code starten" (läuft im Reiter "Terminal").
+Frühere Claude-Code-Sitzungen führt der Reiter "Claude Code" unter
+"Frühere Sitzungen" mit "Weiterführen" fort.
+Reiter Benchmark: "Aufgabenpaket mit Punkten", Kategorien/Aufgaben
+anhaken, Modelle anhaken, starten. Das Paket ist absichtlich schwer
+(47 Aufgaben, 80 Punkte, inklusive Zensur-Test "Denkfreiheit", SVG-Bildern
+und Satire-Gleichbehandlung
+mit Erkennung von Staatslinie und erfundenen Systemprompts).
+Details in LIESMICH.txt.
+F1 oder Reiter "Hilfe" erklärt jede Einstellung.
+
+6. Optional: Strata als zweite Engine
+-------------------------------------
+Links über der Modellliste "Engine" auf "Strata" stellen >
+"Strata installieren" (offizielles Skript, eigenes PowerShell-Fenster,
+am Ende Enter drücken). Familie und Paket wählen, "Server starten".
+Beim ersten Start lädt Strata das Modellpaket selbst herunter, das kann
+dauern (Fortschritt im Reiter "Log"). Strata braucht eine aktuelle
+Grafikkarte (NVIDIA ab RTX 20, AMD ab RX 7700).
+
+7. Optional: Nachschlagewerk mit eigenen PDFs
+----------------------------------------------
+Reiter "Gedächtnis", Karte "Nachschlagewerk":
+"PDF-Werkzeug installieren" > Ordner mit den PDFs wählen > "Indexieren".
+Bei großen Ordnern vorher "Dauer schätzen" drücken. Gescannte PDFs:
+"Texterkennung installieren" (Windows fragt nach Administrator-Rechten),
+danach werden sie automatisch mitgelesen.
+Danach kann Claude Code darin suchen. "PDFs umwandeln …" macht aus PDFs
+Markdown-Dateien, die Modelle schneller lesen.
+(Linux: statt "PDF-Werkzeug installieren" die Pakete poppler-utils,
+libsqlite3-dev, tesseract-ocr und tesseract-ocr-deu über die
+Softwareverwaltung installieren.)
+
+Bei Problemen: Foto der Systemprüfung oder die Logdatei aus dem Ordner
+logs an Claude schicken.

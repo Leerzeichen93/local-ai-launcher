@@ -1,0 +1,56 @@
+# Build-Ausgaben (entstehen durch build.cmd / build.sh)
+*.exe
+*.exe.alt
+*.exe.config
+*.dll
+*.pdb
+bin/
+obj/
+
+# Laufzeitdaten des Starters (pro Rechner)
+profile/
+logs/
+benchmarks/
+chats/
+nachschlagewerk/
+searxng/
+llama/
+templates/
+markdown/
+starter.ini
+zustand.ini
+freigaben.ini
+strata.ini
+benchmark.ini
+sitzungsnamen.ini
+gescannt.txt
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Heruntergeladene Werkzeuge (Poppler, Tesseract, SQLite …), nur das Installationsskript bleibt
+werkzeuge/*
+!werkzeuge/claude-code-installieren.cmd
+
+# Modelle und große Dateien
+*.gguf
+*.safetensors
+*.bin
+modelle/
+
+# Logs
+*.log
+
+# Geheimnisse
+.env
+*.env
+*.key
+*.pem
+secrets*
+settings.local.json
+
+# System
+Thumbs.db
+desktop.ini
+.DS_Store

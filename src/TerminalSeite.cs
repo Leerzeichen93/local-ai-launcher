@@ -1,0 +1,304 @@
+// TerminalSeite.cs
+// Reiter „Terminal“: Claude Code läuft direkt im Starter.
+//   Der Starter öffnet Claude Code in einer klassischen Windows-Konsole (conhost) und setzt deren Fenster
+//   in diesen Reiter (SetParent). Mehrere Sitzungen gleichzeitig, oben als Knöpfe umschaltbar.
+//   „In eigenem Fenster“ löst die Sitzung wieder heraus. Klappt das Einbetten nicht (oder unter Linux),
+//   bleibt Claude Code wie bisher in einem eigenen Fenster.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using System.Windows.Forms;
+
+namespace ModellStarter
+{
+    class TerminalSitzung
+    {
+        public Process Prozess;
+        public IntPtr Fenster;
+        public int AlterStil;
+        public string Titel = "";
+        public Knopf Knopf;
+    }
+
+    class TerminalSeite : Panel
+    {
+        [DllImport("user32.dll", SetLastError = true)] static extern IntPtr SetParent(IntPtr kind, IntPtr eltern);
+        [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int index);
+        [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int index, int wert);
+        [DllImport("user32.dll")] static extern bool MoveWindow(IntPtr h, int x, int y, int b, int hoehe, bool neuMalen);
+        [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int befehl);
+        [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+        [DllImport("user32.dll")] static extern IntPtr SetFocus(IntPtr h);
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+        [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool an);
+        [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder name, int laenge);
+        delegate bool FensterRueckruf(IntPtr h, IntPtr p);
+        [DllImport("user32.dll")] static extern bool EnumWindows(FensterRueckruf r, IntPtr p);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr nach, int x, int y, int b, int hoehe, uint flags);
+
+        const int GWL_STYLE = -16;
+        const int WS_CAPTION = 0x00C00000, WS_THICKFRAME = 0x00040000, WS_SYSMENU = 0x00080000,
+                  WS_MINIMIZEBOX = 0x00020000, WS_MAXIMIZEBOX = 0x00010000, WS_CHILD = 0x40000000, WS_POPUP = unchecked((int)0x80000000);
+
+        readonly List<TerminalSitzung> sitzungen = new List<TerminalSitzung>();
+        readonly FlowLayoutPanel leiste;
+        readonly Panel wirt;
+        readonly Label leer;
+        readonly Knopf herausloesen, beenden;
+        readonly System.Windows.Forms.Timer waechter;
+        TerminalSitzung aktiv;
+
+        static int S(int p) { return Design.S(p); }
+
+        public bool Moeglich { get { return !Plattform.IstLinux; } }
+        public int Anzahl { get { return sitzungen.Count; } }
+        public event Action Geaendert;
+
+        public TerminalSeite()
+        {
+            BackColor = Design.Hintergrund;
+            Karte k = new Karte();
+            k.Dock = DockStyle.Fill;
+            k.Inhalt.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            k.Inhalt.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            Controls.Add(k);
+
+            TableLayoutPanel kopf = new TableLayoutPanel();
+            kopf.ColumnCount = 3;
+            kopf.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            kopf.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            kopf.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            kopf.AutoSize = true;
+            kopf.Dock = DockStyle.Top;
+            kopf.BackColor = Design.Weiss;
+            kopf.Margin = new Padding(0, 0, 0, S(10));
+            leiste = new FlowLayoutPanel();
+            leiste.AutoSize = true;
+            leiste.WrapContents = true;
+            leiste.BackColor = Design.Weiss;
+            leiste.Margin = new Padding(0);
+            kopf.Controls.Add(leiste, 0, 0);
+            herausloesen = new Knopf("In eigenem Fenster", KnopfArt.Sekundaer);
+            herausloesen.Margin = new Padding(S(8), 0, S(8), 0);
+            herausloesen.Click += delegate { if (aktiv != null) Herausloesen(aktiv); };
+            kopf.Controls.Add(herausloesen, 1, 0);
+            beenden = new Knopf("Sitzung beenden", KnopfArt.Sekundaer);
+            beenden.Margin = new Padding(0);
+            beenden.Click += delegate
+            {
+                if (aktiv == null) return;
+                if (Hinweisfenster.Show(FindForm(), "Diese Claude-Code-Sitzung beenden? Sie lässt sich später im Reiter „Claude Code“ unter „Frühere Sitzungen“ weiterführen.",
+                    "Terminal", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) Beenden(aktiv);
+            };
+            kopf.Controls.Add(beenden, 2, 0);
+            k.Inhalt.Controls.Add(kopf, 0, 0);
+
+            wirt = new Panel();
+            wirt.Dock = DockStyle.Fill;
+            wirt.BackColor = Design.NavyGedrueckt;
+            wirt.Margin = new Padding(0);
+            wirt.Resize += delegate { Anordnen(); };
+            wirt.Click += delegate { Fokus(); };
+            leer = Design.Text(Plattform.IstLinux
+                ? "Unter Linux läuft Claude Code in einem eigenen Terminalfenster. Frühere Sitzungen führst du im Reiter „Claude Code“ weiter."
+                : "Hier läuft Claude Code, wenn im Reiter „Claude Code“ der Schalter „Im Starter anzeigen“ an ist. "
+                + "Starte dort eine neue Sitzung oder führe eine frühere weiter. Mehrere Sitzungen gleichzeitig gehen auch, oben kannst du umschalten.", 14, Design.Weiss, false);
+            leer.AutoSize = false;
+            leer.Size = new Size(S(720), S(90));
+            leer.Location = new Point(S(24), S(24));
+            leer.BackColor = Design.NavyGedrueckt;
+            wirt.Controls.Add(leer);
+            k.Inhalt.Controls.Add(wirt, 0, 1);
+
+            waechter = new System.Windows.Forms.Timer();
+            waechter.Interval = 1000;
+            waechter.Tick += delegate { Pruefen(); };
+            waechter.Start();
+            VisibleChanged += delegate { if (Visible) { Anordnen(); Fokus(); } };
+            KnoepfeZeigen();
+        }
+
+        // Nimmt eine gerade gestartete Konsole auf (sucht ihr Fenster im Hintergrund)
+        public void Aufnehmen(Process p, string titel, Action<string> fehlschlag)
+        {
+            if (p == null) return;
+            Thread t = new Thread(delegate()
+            {
+                IntPtr h = IntPtr.Zero;
+                for (int i = 0; i < 100 && h == IntPtr.Zero; i++)
+                {
+                    Thread.Sleep(100);
+                    try { if (p.HasExited) break; p.Refresh(); h = p.MainWindowHandle; } catch { }
+                    if (h == IntPtr.Zero) h = KonsoleSuchen(p.Id);
+                }
+                try
+                {
+                    BeginInvoke(new Action(delegate
+                    {
+                        if (h == IntPtr.Zero || !Einbetten(p, h, titel))
+                        {
+                            if (fehlschlag != null) fehlschlag("Claude Code läuft in einem eigenen Fenster (Einbetten hat hier nicht geklappt).");
+                        }
+                    }));
+                }
+                catch { }
+            });
+            t.IsBackground = true;
+            t.Start();
+        }
+
+        static IntPtr KonsoleSuchen(int pid)
+        {
+            IntPtr gefunden = IntPtr.Zero;
+            try
+            {
+                EnumWindows(delegate(IntPtr h, IntPtr x)
+                {
+                    uint p;
+                    GetWindowThreadProcessId(h, out p);
+                    if (p != (uint)pid) return true;
+                    StringBuilder sb = new StringBuilder(64);
+                    GetClassName(h, sb, 64);
+                    if (sb.ToString() == "ConsoleWindowClass") { gefunden = h; return false; }
+                    return true;
+                }, IntPtr.Zero);
+            }
+            catch { }
+            return gefunden;
+        }
+
+        bool Einbetten(Process p, IntPtr h, string titel)
+        {
+            try
+            {
+                TerminalSitzung s = new TerminalSitzung();
+                s.Prozess = p;
+                s.Fenster = h;
+                s.Titel = titel;
+                s.AlterStil = GetWindowLong(h, GWL_STYLE);
+                int stil = (s.AlterStil & ~(WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_POPUP)) | WS_CHILD;
+                SetWindowLong(h, GWL_STYLE, stil);
+                if (SetParent(h, wirt.Handle) == IntPtr.Zero && Marshal.GetLastWin32Error() != 0) { SetWindowLong(h, GWL_STYLE, s.AlterStil); return false; }
+                sitzungen.Add(s);
+                Zeigen(s);
+                if (Geaendert != null) Geaendert();
+                return true;
+            }
+            catch { return false; }
+        }
+
+        void Zeigen(TerminalSitzung s)
+        {
+            aktiv = s;
+            foreach (TerminalSitzung x in sitzungen) ShowWindow(x.Fenster, x == s ? 5 : 0);   // SW_SHOW / SW_HIDE
+            KnoepfeZeigen();
+            Anordnen();
+            Fokus();
+        }
+
+        void Anordnen()
+        {
+            leer.Visible = sitzungen.Count == 0;
+            if (aktiv != null && IsWindow(aktiv.Fenster)) MoveWindow(aktiv.Fenster, 0, 0, wirt.ClientSize.Width, wirt.ClientSize.Height, true);
+        }
+
+        // Tastatur in die eingebettete Konsole schicken
+        public void Fokus()
+        {
+            if (aktiv == null || !IsWindow(aktiv.Fenster)) return;
+            try
+            {
+                uint pid;
+                uint fremd = GetWindowThreadProcessId(aktiv.Fenster, out pid);
+                uint eigen = GetCurrentThreadId();
+                AttachThreadInput(eigen, fremd, true);
+                SetFocus(aktiv.Fenster);
+                AttachThreadInput(eigen, fremd, false);
+            }
+            catch { }
+        }
+
+        void KnoepfeZeigen()
+        {
+            leiste.SuspendLayout();
+            leiste.Controls.Clear();
+            if (sitzungen.Count == 0)
+            {
+                Label l = Design.Text("Keine laufende Sitzung", 14, Design.Gedaempft, false);
+                l.Margin = new Padding(0, S(12), 0, 0);
+                leiste.Controls.Add(l);
+            }
+            for (int i = 0; i < sitzungen.Count; i++)
+            {
+                TerminalSitzung s = sitzungen[i];
+                Knopf k = new Knopf(ClaudeSitzungen.Kurz(s.Titel, 28), s == aktiv ? KnopfArt.Primaer : KnopfArt.Sekundaer);
+                k.Margin = new Padding(0, 0, S(8), S(4));
+                k.Click += delegate { Zeigen(s); };
+                s.Knopf = k;
+                leiste.Controls.Add(k);
+            }
+            leiste.ResumeLayout();
+            herausloesen.Enabled = beenden.Enabled = aktiv != null;
+        }
+
+        void Pruefen()
+        {
+            bool weg = false;
+            foreach (TerminalSitzung s in sitzungen.ToArray())
+            {
+                bool ende;
+                try { ende = s.Prozess.HasExited || !IsWindow(s.Fenster); } catch { ende = true; }
+                if (ende) { sitzungen.Remove(s); if (aktiv == s) aktiv = null; weg = true; }
+            }
+            if (!weg) return;
+            if (aktiv == null && sitzungen.Count > 0) Zeigen(sitzungen[sitzungen.Count - 1]);
+            else { KnoepfeZeigen(); Anordnen(); }
+            if (Geaendert != null) Geaendert();
+        }
+
+        void Herausloesen(TerminalSitzung s)
+        {
+            try
+            {
+                SetParent(s.Fenster, IntPtr.Zero);
+                SetWindowLong(s.Fenster, GWL_STYLE, s.AlterStil);
+                SetWindowPos(s.Fenster, IntPtr.Zero, S(80), S(80), S(1100), S(700), 0x0040 | 0x0020);   // SHOWWINDOW | FRAMECHANGED
+                ShowWindow(s.Fenster, 5);
+            }
+            catch { }
+            sitzungen.Remove(s);
+            aktiv = sitzungen.Count > 0 ? sitzungen[sitzungen.Count - 1] : null;
+            if (aktiv != null) Zeigen(aktiv); else { KnoepfeZeigen(); Anordnen(); }
+            if (Geaendert != null) Geaendert();
+        }
+
+        void Beenden(TerminalSitzung s)
+        {
+            try
+            {
+                string aus;
+                Netz.Ausgabe("taskkill", "/PID " + s.Prozess.Id + " /T /F", 10000, out aus);
+            }
+            catch { }
+            try { if (!s.Prozess.HasExited) s.Prozess.Kill(); } catch { }
+            Pruefen();
+        }
+
+        // Beim Schließen des Starters alle eingebetteten Sitzungen beenden
+        public void AlleBeenden()
+        {
+            waechter.Stop();
+            foreach (TerminalSitzung s in sitzungen.ToArray())
+            {
+                try { string aus; Netz.Ausgabe("taskkill", "/PID " + s.Prozess.Id + " /T /F", 5000, out aus); } catch { }
+            }
+            sitzungen.Clear();
+        }
+    }
+}

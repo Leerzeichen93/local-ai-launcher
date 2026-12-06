@@ -1,0 +1,405 @@
+﻿// EinstellungsSeite.cs
+// Reiter „Server“: alle Einstellungen als Schalter, Auswahllisten und Regler, in Karten gruppiert.
+
+using System;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.Windows.Forms;
+
+namespace ModellStarter
+{
+    class EinstellungsSeite : Panel
+    {
+        readonly Konfiguration konfig;
+        readonly TableLayoutPanel spalte = new TableLayoutPanel();
+        ServerEinstellungen e;
+        string modellName = "";
+        bool laden;
+
+        public event Action Geaendert;
+        public event Action StandardGewuenscht;
+
+        // Bedienelemente
+        ComboBox kontext, ladeart, flash, kvTyp, batch, ubatch, denken, denkFormat;
+        Schalter gpuAuto, cpuMoeAn, mtpAn, vorlageAn, samplingAn;
+        ZahlRegler gpuSchichten, cpuMoe, plaetze, mtpTiefe, temp, topP, topK, minP;
+        TextBox vorlagePfad, weitere;
+        Button vorlageWaehlen;
+        NumericUpDown port;
+        Panel vorlageHinweis;
+        Label kontextHinweis;
+
+        public EinstellungsSeite(Konfiguration k)
+        {
+            konfig = k;
+            AutoScroll = true;
+            BackColor = Design.Hintergrund;
+            Padding = new Padding(0, 0, Design.S(8), 0);
+
+            spalte.Dock = DockStyle.Top;
+            spalte.AutoSize = true;
+            spalte.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            spalte.ColumnCount = 1;
+            spalte.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            spalte.BackColor = Design.Hintergrund;
+            Controls.Add(spalte);
+
+            BaueSpeicher();
+            BaueGeschwindigkeit();
+            BaueMtp();
+            BaueChat();
+            BaueSampling();
+            BaueSonstiges();
+        }
+
+        // ------------------------------------------------------------ Aufbau-Helfer
+
+        Karte NeueKarte(string titel, string untertitel)
+        {
+            Karte k = new Karte();
+            k.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
+            k.AutoSize = true;
+            k.Titel(titel, untertitel);
+            spalte.Controls.Add(k);
+            return k;
+        }
+
+        // Eine Zeile: links Beschriftung mit Hilfetext, rechts das Bedienelement
+        void Zeile(Karte k, string beschriftung, string hilfe, params Control[] elemente)
+        {
+            TableLayoutPanel z = new TableLayoutPanel();
+            z.ColumnCount = 2;
+            z.RowCount = 1;
+            z.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Design.S(250)));
+            z.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            z.AutoSize = true;
+            z.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            z.Dock = DockStyle.Top;
+            z.BackColor = Design.Weiss;
+            z.Margin = new Padding(0, 0, 0, Design.S(10));
+
+            FlowLayoutPanel links = new FlowLayoutPanel();
+            links.FlowDirection = FlowDirection.TopDown;
+            links.WrapContents = false;
+            links.AutoSize = true;
+            links.Margin = new Padding(0, Design.S(6), Design.S(12), 0);
+            Label b = Design.Text(beschriftung, 14, Design.Tinte, true);
+            string erklaerung = Hilfetexte.Zu(beschriftung);
+            if (erklaerung != null)
+            {
+                // Beschriftung mit Fragezeichen dahinter
+                FlowLayoutPanel kopf = new FlowLayoutPanel();
+                kopf.WrapContents = false;
+                kopf.AutoSize = true;
+                kopf.BackColor = Design.Weiss;
+                kopf.Margin = new Padding(0);
+                b.Margin = new Padding(0);
+                b.MaximumSize = new Size(Design.S(210), 0);
+                kopf.Controls.Add(b);
+                kopf.Controls.Add(new Fragezeichen(beschriftung, erklaerung));
+                links.Controls.Add(kopf);
+            }
+            else links.Controls.Add(b);
+            if (hilfe != null)
+            {
+                Label h = Design.Text(hilfe, 13, Design.Gedaempft, false);
+                h.MaximumSize = new Size(Design.S(235), 0);
+                h.Margin = new Padding(0, Design.S(2), 0, 0);
+                links.Controls.Add(h);
+            }
+            z.Controls.Add(links, 0, 0);
+
+            FlowLayoutPanel rechts = new FlowLayoutPanel();
+            rechts.WrapContents = true;
+            rechts.AutoSize = true;
+            rechts.Dock = DockStyle.Fill;
+            rechts.Margin = new Padding(0);
+            foreach (Control c in elemente) rechts.Controls.Add(c);
+            z.Controls.Add(rechts, 1, 0);
+
+            k.Inhalt.Controls.Add(z);
+        }
+
+        ZahlRegler Regler(decimal min, decimal max, int nachkomma, decimal schritt)
+        {
+            ZahlRegler r = new ZahlRegler(min, max, nachkomma, schritt);
+            r.Geaendert += Melden;
+            return r;
+        }
+
+        Schalter NeuerSchalter(string text)
+        {
+            Schalter s = new Schalter(text);
+            s.CheckedChanged += delegate { Melden(); };
+            return s;
+        }
+
+        ComboBox NeueListe(params Wahl[] w)
+        {
+            ComboBox c = Wahl.Liste(w);
+            c.SelectedIndexChanged += delegate { Melden(); };
+            return c;
+        }
+
+        // ------------------------------------------------------------ Karten
+
+        void BaueSpeicher()
+        {
+            Karte k = NeueKarte("Speicher und GPU", "Wie viel das Modell auf einmal sieht und wo es liegt.");
+
+            kontext = new ComboBox();
+            kontext.DropDownStyle = ComboBoxStyle.DropDown;
+            kontext.FlatStyle = FlatStyle.Flat;
+            kontext.Font = Design.Schrift(14);
+            kontext.Width = Design.S(160);
+            kontext.Margin = new Padding(0, Design.S(4), Design.S(8), Design.S(4));
+            kontext.Items.AddRange(new object[] { "8192", "16384", "32768", "65536", "131072", "196608", "262144" });
+            kontext.TextChanged += delegate { Melden(); };
+            Label tokens = Design.Text("Tokens", 14, Design.Gedaempft, false);
+            tokens.Margin = new Padding(0, Design.S(8), Design.S(12), 0);
+            kontextHinweis = Design.Text("", 13, Design.Gedaempft, false);
+            kontextHinweis.Margin = new Padding(0, Design.S(9), 0, 0);
+            Zeile(k, "Kontext (-c)", "Auswählen oder Zahl eintippen. Claude Code bekommt denselben Wert.", kontext, tokens, kontextHinweis);
+
+            gpuAuto = NeuerSchalter("Automatisch verteilen");
+            gpuSchichten = Regler(0, 99, 0, 1);
+            Zeile(k, "GPU-Schichten (-ngl)", "Automatisch ist empfohlen. Ein fester Wert schaltet die Auto-Verteilung ab.", gpuAuto, gpuSchichten);
+
+            cpuMoeAn = NeuerSchalter("Festlegen");
+            cpuMoe = Regler(0, 99, 0, 1);
+            Zeile(k, "MoE-Experten auf CPU", "--n-cpu-moe: Experten der ersten N Schichten bleiben im RAM.", cpuMoeAn, cpuMoe);
+
+            ladeart = NeueListe(
+                new Wahl("none", "Ganz in den RAM laden (empfohlen)"),
+                new Wahl("mmap", "Nur einblenden (mmap)"),
+                new Wahl("mlock", "Im RAM festhalten (mlock)"),
+                new Wahl("auto", "Standard von llama.cpp"));
+            Zeile(k, "Ladeart (--load-mode)", "Einblenden lädt schneller, der erste Lauf ist aber zäh.", ladeart);
+        }
+
+        void BaueGeschwindigkeit()
+        {
+            Karte k = NeueKarte("Geschwindigkeit", "Einlesen, Zwischenspeicher und parallele Anfragen.");
+
+            flash = NeueListe(new Wahl("on", "An"), new Wahl("off", "Aus"), new Wahl("auto", "Automatisch"));
+            Zeile(k, "Flash Attention (-fa)", null, flash);
+
+            kvTyp = NeueListe(
+                new Wahl("q8_0", "q8_0 – spart Speicher (empfohlen)"),
+                new Wahl("f16", "f16 – genauer, doppelt so groß"),
+                new Wahl("q4_0", "q4_0 – am kleinsten"));
+            Zeile(k, "KV-Cache-Typ (-ctk/-ctv)", "Speicherformat des Gesprächs-Zwischenspeichers.", kvTyp);
+
+            batch = NeueListe(new Wahl("0", "Standard (2048)"), new Wahl("512", "512"), new Wahl("1024", "1024"),
+                new Wahl("2048", "2048"), new Wahl("4096", "4096"), new Wahl("8192", "8192"));
+            Zeile(k, "Batch (-b)", null, batch);
+
+            ubatch = NeueListe(new Wahl("0", "Standard (512)"), new Wahl("128", "128"), new Wahl("256", "256"),
+                new Wahl("512", "512"), new Wahl("1024", "1024"), new Wahl("2048", "2048"), new Wahl("4096", "4096"));
+            Zeile(k, "Mikro-Batch (-ub)", "Größer kann das Einlesen beschleunigen, braucht aber mehr VRAM.", ubatch);
+
+            plaetze = Regler(1, 4, 0, 1);
+            Zeile(k, "Plätze (-np)", "Mehrere Plätze teilen sich den Kontext. 2 schützt den Zwischenspeicher vor Nebenanfragen.", plaetze);
+        }
+
+        void BaueMtp()
+        {
+            Karte k = NeueKarte("MTP – Vorausschreiben", "Nur für Modelle mit MTP-Schichten, z. B. Qwen4.");
+            mtpAn = NeuerSchalter("Eingeschaltet");
+            Zeile(k, "MTP (--spec-type draft-mtp)", null, mtpAn);
+            mtpTiefe = Regler(1, 4, 0, 1);
+            Zeile(k, "Tiefe (--spec-draft-n-max)", "Wie viele Tokens vorausgeraten werden.", mtpTiefe);
+        }
+
+        void BaueChat()
+        {
+            Karte k = NeueKarte("Chat und Denken", null);
+
+            vorlageAn = NeuerSchalter("Eigene Vorlage");
+            vorlagePfad = new TextBox();
+            vorlagePfad.Font = Design.Schrift(14);
+            vorlagePfad.Width = Design.S(360);
+            vorlagePfad.Margin = new Padding(0, Design.S(8), Design.S(8), 0);
+            vorlagePfad.TextChanged += delegate { Melden(); };
+            vorlageWaehlen = new Knopf("Durchsuchen …", KnopfArt.Sekundaer);
+            vorlageWaehlen.Click += delegate { VorlageWaehlen(); };
+            Zeile(k, "Chat-Vorlage (--chat-template-file)", "Für Qwen 3.5/3.6/3.8 die korrigierte Vorlage verwenden.", vorlageAn, vorlagePfad, vorlageWaehlen);
+
+            // Hinweis bei Qwen 3.5/3.6/3.8 ohne eigene Vorlage
+            vorlageHinweis = new FlowLayoutPanel();
+            ((FlowLayoutPanel)vorlageHinweis).WrapContents = false;
+            vorlageHinweis.AutoSize = true;
+            vorlageHinweis.BackColor = Design.Weiss;
+            vorlageHinweis.Margin = new Padding(Design.S(250), 0, 0, Design.S(10));
+            Label warn = Design.Text("●", 14, Design.Warnung, false);
+            warn.Margin = new Padding(0, Design.S(10), Design.S(6), 0);
+            Label text = Design.Text("Warnung: Dieses Modell braucht die eigene Vorlage, sonst kommt Fehler 500.", 13, Design.Tinte, true);
+            text.Margin = new Padding(0, Design.S(12), Design.S(8), 0);
+            Knopf einsetzen = new Knopf("Vorlage einsetzen", KnopfArt.Sekundaer);
+            einsetzen.Click += delegate
+            {
+                vorlagePfad.Text = konfig.StandardVorlage;
+                vorlageAn.Checked = true;
+            };
+            vorlageHinweis.Controls.Add(warn);
+            vorlageHinweis.Controls.Add(text);
+            vorlageHinweis.Controls.Add(einsetzen);
+            k.Inhalt.Controls.Add(vorlageHinweis);
+
+            denken = NeueListe(new Wahl("auto", "Automatisch (Vorlage entscheidet)"), new Wahl("on", "An"), new Wahl("off", "Aus"));
+            Zeile(k, "Denkmodus (--reasoning)", "Aus antwortet schneller, aber oft weniger gründlich.", denken);
+
+            denkFormat = NeueListe(new Wahl("", "Standard"), new Wahl("deepseek", "Denken getrennt (deepseek)"), new Wahl("none", "Denken im Antworttext (none)"));
+            Zeile(k, "Denkformat (--reasoning-format)", null, denkFormat);
+        }
+
+        void BaueSampling()
+        {
+            Karte k = NeueKarte("Sampling", "Wie frei das Modell formuliert.");
+            samplingAn = NeuerSchalter("Eigene Werte setzen");
+            Zeile(k, "Sampling", "Aus: Standardwerte von llama.cpp und Modell.", samplingAn);
+            temp = Regler(0, 2, 2, 0.05m);
+            Zeile(k, "Temperatur (--temp)", null, temp);
+            topP = Regler(0, 1, 2, 0.01m);
+            Zeile(k, "Top-p (--top-p)", null, topP);
+            topK = Regler(0, 200, 0, 1);
+            Zeile(k, "Top-k (--top-k)", null, topK);
+            minP = Regler(0, 1, 2, 0.01m);
+            Zeile(k, "Min-p (--min-p)", null, minP);
+        }
+
+        void BaueSonstiges()
+        {
+            Karte k = NeueKarte("Sonstiges", null);
+
+            port = new NumericUpDown();
+            port.Minimum = 1024;
+            port.Maximum = 65535;
+            port.Width = Design.S(110);
+            port.Font = Design.Schrift(14);
+            port.Margin = new Padding(0, Design.S(4), 0, Design.S(4));
+            port.ValueChanged += delegate { Melden(); };
+            Zeile(k, "Port", "Der Server lauscht immer nur auf 127.0.0.1.", port);
+
+            weitere = new TextBox();
+            weitere.Font = Design.Festbreite(14);
+            weitere.Width = Design.S(460);
+            weitere.Margin = new Padding(0, Design.S(6), 0, Design.S(4));
+            weitere.TextChanged += delegate { Melden(); };
+            Zeile(k, "Weitere Parameter", "Für alles, was oben fehlt, z. B. --threads 8.", weitere);
+
+            Knopf standard = new Knopf("Standardwerte für dieses Modell", KnopfArt.Sekundaer);
+            standard.Margin = new Padding(Design.S(250), Design.S(6), 0, 0);
+            standard.Click += delegate { if (StandardGewuenscht != null) StandardGewuenscht(); };
+            k.Inhalt.Controls.Add(standard);
+        }
+
+        // ------------------------------------------------------------ Laden und Auslesen
+
+        public void Anzeigen(ServerEinstellungen einst, string name)
+        {
+            laden = true;
+            e = einst;
+            modellName = name;
+
+            kontext.Text = e.Kontext.ToString();
+            gpuAuto.Checked = e.GpuAuto;
+            gpuSchichten.Wert = e.GpuSchichten;
+            cpuMoeAn.Checked = e.CpuMoeAn;
+            cpuMoe.Wert = e.CpuMoe;
+            Wahl.Setzen(ladeart, e.Ladeart);
+            Wahl.Setzen(flash, e.FlashAttention);
+            Wahl.Setzen(kvTyp, e.KvTyp);
+            Wahl.Setzen(batch, e.Batch.ToString());
+            Wahl.Setzen(ubatch, e.UBatch.ToString());
+            plaetze.Wert = e.Plaetze;
+            mtpAn.Checked = e.MtpAn;
+            mtpTiefe.Wert = e.MtpTiefe;
+            vorlageAn.Checked = e.VorlageAn;
+            vorlagePfad.Text = e.VorlagePfad;
+            Wahl.Setzen(denken, e.Denken);
+            Wahl.Setzen(denkFormat, e.DenkFormat);
+            samplingAn.Checked = e.SamplingAn;
+            temp.Wert = (decimal)e.Temp;
+            topP.Wert = (decimal)e.TopP;
+            topK.Wert = e.TopK;
+            minP.Wert = (decimal)e.MinP;
+            port.Value = Math.Max(port.Minimum, Math.Min(port.Maximum, e.Port));
+            weitere.Text = e.Weitere;
+
+            laden = false;
+            Aktualisieren();
+        }
+
+        void Melden()
+        {
+            if (laden || e == null) return;
+            Auslesen();
+            Aktualisieren();
+            if (Geaendert != null) Geaendert();
+        }
+
+        void Auslesen()
+        {
+            int k;
+            if (int.TryParse(kontext.Text.Replace(".", "").Trim(), out k) && k >= 512) e.Kontext = k;
+            e.GpuAuto = gpuAuto.Checked;
+            e.GpuSchichten = (int)gpuSchichten.Wert;
+            e.CpuMoeAn = cpuMoeAn.Checked;
+            e.CpuMoe = (int)cpuMoe.Wert;
+            e.Ladeart = Wahl.Lesen(ladeart);
+            e.FlashAttention = Wahl.Lesen(flash);
+            e.KvTyp = Wahl.Lesen(kvTyp);
+            e.Batch = int.Parse(Wahl.Lesen(batch));
+            e.UBatch = int.Parse(Wahl.Lesen(ubatch));
+            e.Plaetze = (int)plaetze.Wert;
+            e.MtpAn = mtpAn.Checked;
+            e.MtpTiefe = (int)mtpTiefe.Wert;
+            e.VorlageAn = vorlageAn.Checked;
+            e.VorlagePfad = vorlagePfad.Text.Trim();
+            e.Denken = Wahl.Lesen(denken);
+            e.DenkFormat = Wahl.Lesen(denkFormat);
+            e.SamplingAn = samplingAn.Checked;
+            e.Temp = (double)temp.Wert;
+            e.TopP = (double)topP.Wert;
+            e.TopK = (int)topK.Wert;
+            e.MinP = (double)minP.Wert;
+            e.Port = (int)port.Value;
+            e.Weitere = weitere.Text;
+        }
+
+        // Abhängige Felder sperren und Hinweise zeigen
+        void Aktualisieren()
+        {
+            gpuSchichten.Enabled = !gpuAuto.Checked;
+            cpuMoe.Enabled = cpuMoeAn.Checked;
+            mtpTiefe.Enabled = mtpAn.Checked;
+            vorlagePfad.Enabled = vorlageAn.Checked;
+            vorlageWaehlen.Enabled = vorlageAn.Checked;
+            temp.Enabled = topP.Enabled = topK.Enabled = minP.Enabled = samplingAn.Checked;
+            vorlageHinweis.Visible = Modellliste.BrauchtEigeneVorlage(modellName) && !vorlageAn.Checked;
+
+            int k;
+            bool gueltig = int.TryParse(kontext.Text.Replace(".", "").Trim(), out k) && k >= 512;
+            kontext.ForeColor = gueltig ? Design.Tinte : Design.Schlecht;
+            if (!gueltig)
+                kontextHinweis.Text = "Bitte eine ganze Zahl ab 512 eingeben.";
+            else if (e != null && e.Plaetze > 1)
+                kontextHinweis.Text = "≈ " + (k / 1024) + " K, je Platz " + (k / e.Plaetze / 1024) + " K";
+            else
+                kontextHinweis.Text = "≈ " + (k / 1024) + " K";
+            kontextHinweis.ForeColor = gueltig ? Design.Gedaempft : Design.Schlecht;
+        }
+
+        void VorlageWaehlen()
+        {
+            using (OpenFileDialog d = new OpenFileDialog())
+            {
+                d.Filter = "Chat-Vorlage (*.jinja)|*.jinja|Alle Dateien (*.*)|*.*";
+                d.InitialDirectory = Directory.Exists(konfig.VorlagenOrdner) ? konfig.VorlagenOrdner : "";
+                if (d.ShowDialog(this) == DialogResult.OK) vorlagePfad.Text = d.FileName;
+            }
+        }
+    }
+}
