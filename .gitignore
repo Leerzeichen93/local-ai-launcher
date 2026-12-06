@@ -23,6 +23,7 @@ freigaben.ini
 strata.ini
 benchmark.ini
 sitzungsnamen.ini
+projekte.ini
 gescannt.txt
 *.db
 *.db-journal

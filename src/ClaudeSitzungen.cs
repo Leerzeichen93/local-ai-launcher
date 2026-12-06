@@ -195,7 +195,7 @@ namespace ModellStarter
             r.WrapContents = true;
             r.BackColor = Design.Weiss;
             r.Margin = new Padding(0, 0, 0, S(10));
-            Knopf letzte = new Knopf("Letzte im Projektordner fortsetzen", KnopfArt.Primaer);
+            Knopf letzte = new Knopf("Letzte im Projekt fortsetzen", KnopfArt.Primaer);
             letzte.Margin = new Padding(0, 0, S(8), 0);
             letzte.Click += delegate { if (LetzteFortsetzen != null) LetzteFortsetzen(); };
             Knopf neu = new Knopf("Liste neu laden", KnopfArt.Sekundaer);
@@ -206,7 +206,8 @@ namespace ModellStarter
             suche.Width = S(220);
             suche.Margin = new Padding(0, S(9), S(12), 0);
             suche.TextChanged += delegate { Aktualisieren(); };
-            nurProjekt = new Schalter("Nur dieser Projektordner");
+            nurProjekt = new Schalter("Nur dieses Projekt");
+            nurProjekt.Checked = true;
             nurProjekt.Margin = new Padding(0, S(8), 0, 0);
             nurProjekt.CheckedChanged += delegate { Aktualisieren(); };
             Label sl = Design.Text("Suchen", 14, Design.Gedaempft, false);
@@ -325,6 +326,11 @@ namespace ModellStarter
     {
         public static string Fragen(IWin32Window besitzer, string titel, string frage, string vorgabe)
         {
+            return Fragen(besitzer, titel, frage, vorgabe, "Speichern");
+        }
+
+        public static string Fragen(IWin32Window besitzer, string titel, string frage, string vorgabe, string knopf)
+        {
             using (Form f = new Form())
             {
                 f.Text = titel;
@@ -340,7 +346,7 @@ namespace ModellStarter
                 t.Font = Design.Schrift(14);
                 t.Text = vorgabe ?? "";
                 t.SetBounds(Design.S(20), Design.S(50), Design.S(480), Design.S(30));
-                Knopf ok = new Knopf("Speichern", KnopfArt.Primaer);
+                Knopf ok = new Knopf(knopf, KnopfArt.Primaer);
                 ok.Location = new Point(Design.S(20), Design.S(100));
                 ok.Click += delegate { f.DialogResult = DialogResult.OK; };
                 Knopf ab = new Knopf("Abbrechen", KnopfArt.Sekundaer);

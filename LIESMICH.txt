@@ -1,5 +1,21 @@
-Modell-Starter (Version 1.7.8)
+Modell-Starter (Version 1.8)
 =======================================
+
+Neu in 1.8: Projekte wählen und wechseln
+
+- Reiter "Claude Code", Karte "Projekt": Auswahlliste mit deinen
+  Projekten, wie bei Claude im Browser. Drin stehen die Ordner im
+  Projekte-Ordner, Ordner, in denen schon Sitzungen liefen, und selbst
+  hinzugefügte. Die zuletzt benutzten stehen oben.
+- Unter der Liste: Pfad, Anzahl Sitzungen und wann zuletzt gearbeitet.
+- "Neues Projekt …" fragt nach dem Namen und legt den Ordner im
+  Projekte-Ordner an. "Ordner hinzufügen …" nimmt jeden anderen Ordner
+  auf. "Aus Liste nehmen" blendet nur aus, der Ordner bleibt.
+- Beim Wechsel zeigt "Frühere Sitzungen" gleich die Sitzungen dieses
+  Projekts (Schalter "Nur dieses Projekt" ist jetzt vorgegeben).
+  Laufende Sitzungen im Reiter "Terminal" bleiben offen.
+- Die Liste steht in projekte.ini im Starter-Ordner, Updates lassen sie
+  in Ruhe.
 
 Neu in 1.7.8: Terminal findet die Konsole sicherer
 

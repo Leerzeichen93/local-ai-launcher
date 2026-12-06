@@ -16,7 +16,7 @@ namespace ModellStarter
 {
     class Hauptfenster : Form
     {
-        public const string Version = "1.7.8";
+        public const string Version = "1.8";
 
         readonly Konfiguration konfig;
         readonly ServerSteuerung server = new ServerSteuerung();
@@ -48,6 +48,7 @@ namespace ModellStarter
         Label modellHinweis;
         EinstellungsSeite einstellungsSeite;
         TextBox projektFeld;
+        ProjektKarte projektKarte;
         Label infoServer, infoKontext, infoClaudeExe, infoClaudeDaten;
         RichTextBox logFeld;
         Schalter autoScroll;
@@ -426,34 +427,21 @@ namespace ModellStarter
             spalte.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             seite.Controls.Add(spalte);
 
-            // Projektordner
-            Karte ordner = new Karte();
-            ordner.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
-            ordner.AutoSize = true;
-            ordner.Titel("Projektordner", "Hier arbeitet Claude Code. Du kannst einen Ordner auch einfach auf diese Karte ziehen.");
-            FlowLayoutPanel reihe = new FlowLayoutPanel();
-            reihe.AutoSize = true;
-            reihe.WrapContents = true;
-            reihe.BackColor = Design.Weiss;
+            // Projekt wählen (projektFeld bleibt unsichtbar der gespeicherte Wert, die Karte zeigt die Auswahl)
             projektFeld = new TextBox();
-            projektFeld.Font = Design.Schrift(14);
-            projektFeld.Width = S(480);
-            projektFeld.Margin = new Padding(0, S(12), S(8), 0);
-            projektFeld.TextChanged += delegate { ZustandSpeichern(); };
-            Knopf durchsuchen = new Knopf("Durchsuchen …", KnopfArt.Sekundaer);
-            durchsuchen.Click += delegate { ProjektordnerWaehlen(); };
-            Knopf oeffnen = new Knopf(Plattform.IstLinux ? "Ordner öffnen" : "Im Explorer öffnen", KnopfArt.Sekundaer);
-            oeffnen.Click += delegate
+            projektKarte = new ProjektKarte(konfig);
+            projektFeld.TextChanged += delegate
             {
-                if (Directory.Exists(projektFeld.Text)) Plattform.OrdnerOeffnen(projektFeld.Text);
+                ZustandSpeichern();
+                if (projektKarte.Ordner != projektFeld.Text.Trim()) projektKarte.Ordner = projektFeld.Text.Trim();
             };
-            reihe.Controls.Add(projektFeld);
-            reihe.Controls.Add(durchsuchen);
-            reihe.Controls.Add(oeffnen);
-            ordner.Inhalt.Controls.Add(reihe);
-            OrdnerAblageErlauben(ordner);
-            OrdnerAblageErlauben(projektFeld);
-            spalte.Controls.Add(ordner);
+            projektKarte.Gewechselt += delegate
+            {
+                projektFeld.Text = projektKarte.Ordner;
+                if (sitzungsKarte != null) sitzungsKarte.Aktualisieren();
+            };
+            OrdnerAblageErlauben(projektKarte);
+            spalte.Controls.Add(projektKarte);
 
             // Startwerte
             Karte werte = new Karte();
@@ -649,7 +637,7 @@ namespace ModellStarter
             // Im Benchmark wählt man die Modelle dort; die linke Liste macht Platz
             if (modellKarte != null) { bool liste = nr != 1 && nr != 3 && nr != 6 && nr != 8; modellKarte.Visible = liste; modellAbstand.Visible = liste; }
             if (reiter != null && reiter.Gewaehlt != nr) reiter.Gewaehlt = nr;
-            if (nr == 2) { ClaudeInfoAktualisieren(); if (sitzungsKarte != null) { sitzungsKarte.Aktualisieren(); } }
+            if (nr == 2) { ClaudeInfoAktualisieren(); if (projektKarte != null) projektKarte.Fuellen(); if (sitzungsKarte != null) { sitzungsKarte.Aktualisieren(); } }
         }
 
         // ================================================================ Modelle und Einstellungen
@@ -1130,16 +1118,6 @@ namespace ModellStarter
             bool da = File.Exists(konfig.ClaudeExe);
             infoClaudeExe.Text = konfig.ClaudeExe + (da ? "" : "  – nicht gefunden");
             infoClaudeExe.ForeColor = da ? Design.Tinte : Design.Schlecht;
-        }
-
-        void ProjektordnerWaehlen()
-        {
-            using (FolderBrowserDialog d = new FolderBrowserDialog())
-            {
-                d.Description = "Projektordner für Claude Code wählen";
-                d.SelectedPath = Directory.Exists(projektFeld.Text) ? projektFeld.Text : konfig.ProjekteOrdner;
-                if (d.ShowDialog(this) == DialogResult.OK) projektFeld.Text = d.SelectedPath;
-            }
         }
 
         // ================================================================ Status
