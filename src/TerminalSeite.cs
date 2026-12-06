@@ -20,6 +20,7 @@ namespace ModellStarter
     {
         public Process Prozess;
         public IntPtr Fenster;
+        public Panel Behaelter;   // eigenes Unterfenster je Sitzung (mit gemischter DPI-Einstellung erzeugt)
         public int AlterStil;
         public string Titel = "";
         public Knopf Knopf;
@@ -41,6 +42,10 @@ namespace ModellStarter
         delegate bool FensterRueckruf(IntPtr h, IntPtr p);
         [DllImport("user32.dll")] static extern bool EnumWindows(FensterRueckruf r, IntPtr p);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr nach, int x, int y, int b, int hoehe, uint flags);
+        [DllImport("kernel32.dll", EntryPoint = "SetLastError")] static extern void FehlerZuruecksetzen(uint code);
+        [DllImport("user32.dll")] static extern int SetThreadDpiHostingBehavior(int verhalten);   // ab Windows 10 1803
+        [DllImport("user32.dll")] static extern IntPtr GetWindowDpiAwarenessContext(IntPtr h);
+        [DllImport("user32.dll")] static extern int GetAwarenessFromDpiAwarenessContext(IntPtr c);
 
         const int GWL_STYLE = -16;
         const int WS_CAPTION = 0x00C00000, WS_THICKFRAME = 0x00040000, WS_SYSMENU = 0x00080000,
@@ -141,10 +146,9 @@ namespace ModellStarter
                 {
                     BeginInvoke(new Action(delegate
                     {
-                        if (h == IntPtr.Zero || !Einbetten(p, h, titel))
-                        {
-                            if (fehlschlag != null) fehlschlag("Claude Code läuft in einem eigenen Fenster (Einbetten hat hier nicht geklappt).");
-                        }
+                        string grund = h == IntPtr.Zero ? "Konsolenfenster nicht gefunden" : Einbetten(p, h, titel);
+                        if (grund != null && fehlschlag != null)
+                            fehlschlag("Claude Code läuft in einem eigenen Fenster (Einbetten hat nicht geklappt: " + grund + ").");
                     }));
                 }
                 catch { }
@@ -173,30 +177,65 @@ namespace ModellStarter
             return gefunden;
         }
 
-        bool Einbetten(Process p, IntPtr h, string titel)
+        // Liefert null bei Erfolg, sonst den Grund
+        string Einbetten(Process p, IntPtr h, string titel)
         {
+            TerminalSitzung s = new TerminalSitzung();
+            s.Prozess = p;
+            s.Fenster = h;
+            s.Titel = titel;
             try
             {
-                TerminalSitzung s = new TerminalSitzung();
-                s.Prozess = p;
-                s.Fenster = h;
-                s.Titel = titel;
+                // Die Konsole (conhost) hat eine andere DPI-Einstellung als der Starter. Windows erlaubt SetParent
+                // über solche Grenzen nur in ein Fenster, das mit „gemischter“ DPI-Einstellung erzeugt wurde.
+                s.Behaelter = new Panel();
+                s.Behaelter.BackColor = Design.NavyGedrueckt;
+                s.Behaelter.Margin = new Padding(0);
+                s.Behaelter.Bounds = new Rectangle(0, 0, wirt.ClientSize.Width, wirt.ClientSize.Height);
+                s.Behaelter.Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right | AnchorStyles.Bottom;
+                s.Behaelter.Click += delegate { Fokus(); };
+                int vorher = -1;
+                try { vorher = SetThreadDpiHostingBehavior(1); } catch { }   // DPI_HOSTING_BEHAVIOR_MIXED
+                try
+                {
+                    wirt.Controls.Add(s.Behaelter);
+                    IntPtr erzwingen = s.Behaelter.Handle;   // Fenster jetzt erzeugen, solange „gemischt“ gilt
+                }
+                finally { if (vorher >= 0) try { SetThreadDpiHostingBehavior(vorher); } catch { } }
+
                 s.AlterStil = GetWindowLong(h, GWL_STYLE);
                 int stil = (s.AlterStil & ~(WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_POPUP)) | WS_CHILD;
                 SetWindowLong(h, GWL_STYLE, stil);
-                if (SetParent(h, wirt.Handle) == IntPtr.Zero && Marshal.GetLastWin32Error() != 0) { SetWindowLong(h, GWL_STYLE, s.AlterStil); return false; }
+                FehlerZuruecksetzen(0);
+                if (SetParent(h, s.Behaelter.Handle) == IntPtr.Zero && Marshal.GetLastWin32Error() != 0)
+                {
+                    int fehler = Marshal.GetLastWin32Error();
+                    SetWindowLong(h, GWL_STYLE, s.AlterStil);
+                    wirt.Controls.Remove(s.Behaelter);
+                    s.Behaelter.Dispose();
+                    ShowWindow(h, 5);
+                    return "Windows-Fehler " + fehler + (fehler == 87 ? ", DPI-Einstellungen passen nicht zusammen" : "");
+                }
                 sitzungen.Add(s);
                 Zeigen(s);
                 if (Geaendert != null) Geaendert();
-                return true;
+                return null;
             }
-            catch { return false; }
+            catch (Exception ex)
+            {
+                try { if (s.Behaelter != null) { wirt.Controls.Remove(s.Behaelter); s.Behaelter.Dispose(); } } catch { }
+                return ex.Message;
+            }
         }
 
         void Zeigen(TerminalSitzung s)
         {
             aktiv = s;
-            foreach (TerminalSitzung x in sitzungen) ShowWindow(x.Fenster, x == s ? 5 : 0);   // SW_SHOW / SW_HIDE
+            foreach (TerminalSitzung x in sitzungen)
+            {
+                ShowWindow(x.Fenster, x == s ? 5 : 0);   // SW_SHOW / SW_HIDE
+                if (x.Behaelter != null) x.Behaelter.Visible = x == s;
+            }
             KnoepfeZeigen();
             Anordnen();
             Fokus();
@@ -205,7 +244,13 @@ namespace ModellStarter
         void Anordnen()
         {
             leer.Visible = sitzungen.Count == 0;
-            if (aktiv != null && IsWindow(aktiv.Fenster)) MoveWindow(aktiv.Fenster, 0, 0, wirt.ClientSize.Width, wirt.ClientSize.Height, true);
+            if (aktiv == null || !IsWindow(aktiv.Fenster)) return;
+            if (aktiv.Behaelter != null)
+            {
+                aktiv.Behaelter.Bounds = new Rectangle(0, 0, wirt.ClientSize.Width, wirt.ClientSize.Height);
+                aktiv.Behaelter.BringToFront();
+            }
+            MoveWindow(aktiv.Fenster, 0, 0, wirt.ClientSize.Width, wirt.ClientSize.Height, true);
         }
 
         // Tastatur in die eingebettete Konsole schicken
@@ -254,7 +299,7 @@ namespace ModellStarter
             {
                 bool ende;
                 try { ende = s.Prozess.HasExited || !IsWindow(s.Fenster); } catch { ende = true; }
-                if (ende) { sitzungen.Remove(s); if (aktiv == s) aktiv = null; weg = true; }
+                if (ende) { sitzungen.Remove(s); BehaelterWeg(s); if (aktiv == s) aktiv = null; weg = true; }
             }
             if (!weg) return;
             if (aktiv == null && sitzungen.Count > 0) Zeigen(sitzungen[sitzungen.Count - 1]);
@@ -273,9 +318,17 @@ namespace ModellStarter
             }
             catch { }
             sitzungen.Remove(s);
+            BehaelterWeg(s);
             aktiv = sitzungen.Count > 0 ? sitzungen[sitzungen.Count - 1] : null;
             if (aktiv != null) Zeigen(aktiv); else { KnoepfeZeigen(); Anordnen(); }
             if (Geaendert != null) Geaendert();
+        }
+
+        void BehaelterWeg(TerminalSitzung s)
+        {
+            if (s.Behaelter == null) return;
+            try { wirt.Controls.Remove(s.Behaelter); s.Behaelter.Dispose(); } catch { }
+            s.Behaelter = null;
         }
 
         void Beenden(TerminalSitzung s)

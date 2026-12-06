@@ -1,5 +1,14 @@
-Modell-Starter (Version 1.7.5)
+Modell-Starter (Version 1.7.6)
 =======================================
+
+Neu in 1.7.6: Claude Code im Reiter "Terminal" repariert
+
+- Claude Code erschien nicht im Reiter "Terminal". Windows hat das
+  Einbetten der Konsole abgelehnt, weil sie eine andere
+  Bildschirm-Skalierung (DPI) nutzt als der Starter. Jede Sitzung
+  bekommt jetzt ein eigenes Unterfenster, das beides zulässt.
+- Klappt es trotzdem nicht, steht der genaue Grund im Reiter "Log"
+  (Zeile "[Starter] Claude Code läuft in einem eigenen Fenster …").
 
 Neu in 1.7.5: Einlesen und Texterkennung pausieren
 
