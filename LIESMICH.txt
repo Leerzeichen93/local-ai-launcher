@@ -1,5 +1,23 @@
-Modell-Starter (Version 1.9.5)
+Modell-Starter (Version 1.9.6)
 =======================================
+
+Neu in 1.9.6: Projekt wählen = weiterarbeiten, Projekt-Gedächtnis
+
+- Reiter "Terminal": Wählst du oben ein Projekt, in dem gerade nichts
+  läuft, führt der Starter dort die letzte Unterhaltung mit ganzem
+  Verlauf weiter (claude --continue), sobald der Server bereit ist.
+  Sonst stehen "Letzte Sitzung fortsetzen" (vorn) und "Neue Sitzung
+  starten" bereit.
+- Reiter "Claude Code": Schalter "Projekt-Gedächtnis" (Standard an).
+  Im Projektordner entsteht GEDAECHTNIS.md, eingebunden über die
+  CLAUDE.md des Projekts. Claude Code liest sie bei jedem Start und
+  trägt wichtige Entscheidungen, Stand und offene Punkte ein. So bleibt
+  das Wichtigste auch erhalten, wenn der Kontext voll ist und Claude
+  Code den Verlauf zusammenfasst.
+- Speicherfehler beim Laden mit "MoE-Experten auf CPU": Der Starter
+  schreibt einen Tipp ins Log. Meist besser: MoE-Experten auf CPU aus,
+  GPU-Schichten Automatisch, dann verteilt llama.cpp selbst und der
+  eingestellte Kontext bleibt.
 
 Neu in 1.9.5: Parallele Agenten, llama.cpp-Update, Regler nach Modell
 
