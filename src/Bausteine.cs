@@ -409,6 +409,19 @@ namespace ModellStarter
             }
         }
 
+        // Höchstwert ändern (z. B. Schichtzahl des Modells); der Wert bleibt, soweit er passt
+        public void Hoechstwert(decimal max)
+        {
+            if (max <= feld.Minimum || max == feld.Maximum) return;
+            decimal w = feld.Value;
+            intern = true;
+            feld.Maximum = max;
+            regler.Maximum = (int)(max * faktor);
+            feld.Value = Math.Min(w, max);
+            regler.Value = Math.Max(regler.Minimum, Math.Min(regler.Maximum, (int)(feld.Value * faktor)));
+            intern = false;
+        }
+
         protected override void OnEnabledChanged(EventArgs e)
         {
             base.OnEnabledChanged(e);

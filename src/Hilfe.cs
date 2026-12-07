@@ -45,7 +45,9 @@ namespace ModellStarter
             T("MoE-Experten auf CPU",
                 "Nur für MoE-Modelle wie Qwen4-35B-A3B. Die Experten der ersten N Schichten bleiben im Arbeitsspeicher und werden von der CPU gerechnet.\n\n"
                 + "Das spart viel Grafikspeicher, damit mehr Kontext auf die Grafikkarte passt. Dafür wird das Schreiben etwas langsamer.\n\n"
-                + "Nur einschalten, wenn das Modell sonst nicht in den Grafikspeicher passt.");
+                + "Nur einschalten, wenn das Modell sonst nicht in den Grafikspeicher passt.\n\n"
+                + "Der Regler reicht bis zur Schichtzahl des Modells, die der Starter aus der GGUF-Datei liest. Ganz rechts liegen alle Experten im Arbeitsspeicher. "
+                + "Auch der Regler für GPU-Schichten richtet sich danach.");
             T("Ladeart (--load-mode)",
                 "Wie die Modelldatei in den Speicher kommt.\n\n"
                 + "Ganz in den RAM laden: Die Datei wird beim Start komplett gelesen. Der Start dauert länger, danach läuft alles gleichmäßig schnell.\n\n"

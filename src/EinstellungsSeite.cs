@@ -23,6 +23,7 @@ namespace ModellStarter
         // Bedienelemente
         ComboBox kontext, ladeart, flash, kvTyp, batch, ubatch, denken, denkFormat;
         Schalter gpuAuto, cpuMoeAn, mtpAn, vorlageAn, samplingAn;
+        Label schichtInfo;            // „Das Modell hat N Schichten …“ unter MoE-Experten
         ZahlRegler gpuSchichten, cpuMoe, plaetze, mtpTiefe, temp, topP, topK, minP;
         TextBox vorlagePfad, weitere;
         Button vorlageWaehlen;
@@ -163,12 +164,14 @@ namespace ModellStarter
             Zeile(k, "Kontext (-c)", "Auswählen oder Zahl eintippen. Claude Code bekommt denselben Wert.", kontext, tokens, kontextHinweis);
 
             gpuAuto = NeuerSchalter("Automatisch verteilen");
-            gpuSchichten = Regler(0, 99, 0, 1);
+            gpuSchichten = Regler(0, 200, 0, 1);   // Höchstwert folgt der Schichtzahl des Modells (Anzeigen)
             Zeile(k, "GPU-Schichten (-ngl)", "Automatisch ist empfohlen. Ein fester Wert schaltet die Auto-Verteilung ab.", gpuAuto, gpuSchichten);
 
             cpuMoeAn = NeuerSchalter("Festlegen");
-            cpuMoe = Regler(0, 99, 0, 1);
-            Zeile(k, "MoE-Experten auf CPU", "--n-cpu-moe: Experten der ersten N Schichten bleiben im RAM.", cpuMoeAn, cpuMoe);
+            cpuMoe = Regler(0, 200, 0, 1);
+            schichtInfo = Design.Text("", 13, Design.Gedaempft, false);
+            schichtInfo.Margin = new Padding(0, Design.S(2), 0, 0);
+            Zeile(k, "MoE-Experten auf CPU", "--n-cpu-moe: Experten der ersten N Schichten bleiben im RAM.", cpuMoeAn, cpuMoe, schichtInfo);
 
             ladeart = NeueListe(
                 new Wahl("none", "Ganz in den RAM laden (empfohlen)"),
@@ -299,9 +302,27 @@ namespace ModellStarter
 
         public void Anzeigen(ServerEinstellungen einst, string name)
         {
+            Anzeigen(einst, name, 0);
+        }
+
+        // schichten: Schichtzahl aus der GGUF-Datei (0 = unbekannt); danach richten sich die Höchstwerte
+        public void Anzeigen(ServerEinstellungen einst, string name, int schichten)
+        {
             laden = true;
             e = einst;
             modellName = name;
+            if (schichten > 0)
+            {
+                gpuSchichten.Hoechstwert(schichten + 1);   // + Ausgabeschicht
+                cpuMoe.Hoechstwert(schichten);
+                schichtInfo.Text = "Das Modell hat " + schichten + " Schichten. " + schichten + " = alle Experten im RAM (wie --cpu-moe).";
+            }
+            else
+            {
+                gpuSchichten.Hoechstwert(200);
+                cpuMoe.Hoechstwert(200);
+                schichtInfo.Text = "Schichtzahl des Modells unbekannt, höchstens 200.";
+            }
 
             kontext.Text = e.Kontext.ToString();
             gpuAuto.Checked = e.GpuAuto;

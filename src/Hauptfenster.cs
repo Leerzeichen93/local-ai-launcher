@@ -887,7 +887,7 @@ namespace ModellStarter
             aktuellesModell = m;
             ZustandSpeichern();
 
-            einstellungsSeite.Anzeigen(EinstellungenFuer(m), m.Name);
+            einstellungsSeite.Anzeigen(EinstellungenFuer(m), m.Name, Gguf.Schichten(m.Pfad));
             benchmarkSeite.Vorschlagen(m.Name);
             if (!server.Laeuft && !StrataGewaehlt) heroTitel.Text = m.Name;
             KommandozeileAktualisieren();
@@ -906,7 +906,7 @@ namespace ModellStarter
             if (aktuellesModell == null) return;
             ServerEinstellungen e = ServerEinstellungen.StandardFuer(aktuellesModell.Name, konfig);
             einstellungen[aktuellesModell.Pfad] = e;
-            einstellungsSeite.Anzeigen(e, aktuellesModell.Name);
+            einstellungsSeite.Anzeigen(e, aktuellesModell.Name, Gguf.Schichten(aktuellesModell.Pfad));
             EinstellungenGeaendert();
         }
 
