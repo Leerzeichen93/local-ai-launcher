@@ -31,6 +31,12 @@ namespace ModellStarter
         volatile bool nStop;
         volatile bool nPause;   // angehalten: Arbeiter warten vor der nächsten Datei bzw. Seite
 
+        // eigener Fortschritt für „PDF in Markdown umwandeln“
+        Knopf uPauseKnopf, uAbbrechen;
+        Fortschrittsbalken uBalken;
+        Label uFortschritt;
+        volatile bool uStop, uPause;
+
         // Merker im Index-Ordner: pausiert geschlossen, beim nächsten Start nicht von selbst weitermachen
         string PauseDatei { get { return Path.Combine(IndexOrdner, "pausiert.txt"); } }
 
@@ -305,9 +311,30 @@ namespace ModellStarter
             nUmwandeln.Click += delegate { DateienUmwandeln(); };
             nOrdnerUmwandeln = new Knopf("Ganzen Ordner umwandeln …", KnopfArt.Sekundaer);
             nOrdnerUmwandeln.Click += delegate { OrdnerUmwandeln(); };
+            uPauseKnopf = new Knopf("Pausieren", KnopfArt.Sekundaer);
+            uPauseKnopf.Margin = new Padding(S(8), 0, S(8), 0);
+            uPauseKnopf.Visible = false;
+            uPauseKnopf.Click += delegate { UmwandelnPause(); };
+            new ToolTip().SetToolTip(uPauseKnopf, "Hält nach der gerade umgewandelten PDF an. „Fortsetzen“ macht mit der nächsten weiter.");
+            uAbbrechen = new Knopf("Abbrechen", KnopfArt.Sekundaer);
+            uAbbrechen.Margin = new Padding(0);
+            uAbbrechen.Visible = false;
+            uAbbrechen.Click += delegate { uStop = true; uPause = false; uFortschritt.Text = "Bricht ab (die laufende PDF wird noch fertig) …"; };
             ur.Controls.Add(nUmwandeln);
             ur.Controls.Add(nOrdnerUmwandeln);
+            ur.Controls.Add(uPauseKnopf);
+            ur.Controls.Add(uAbbrechen);
             n.Inhalt.Controls.Add(ur);
+            uBalken = new Fortschrittsbalken();
+            uBalken.Dock = DockStyle.Top;
+            uBalken.Height = S(8);
+            uBalken.Margin = new Padding(0, S(10), 0, S(6));
+            uBalken.Visible = false;
+            n.Inhalt.Controls.Add(uBalken);
+            uFortschritt = Design.Text("", 13, Design.Gedaempft, false);
+            uFortschritt.MaximumSize = new Size(S(820), 0);
+            uFortschritt.Margin = new Padding(0, S(4), 0, S(10));
+            n.Inhalt.Controls.Add(uFortschritt);
 
             NachschlagewerkAnzeigen();
 
@@ -452,6 +479,30 @@ namespace ModellStarter
             }
             nFortschritt.Text = nF.Text() + (nPause ? "\n„Fortsetzen“ macht genau dort weiter. Du kannst den Starter auch schließen, beim nächsten Start bleibt es pausiert." : "");
             Neuordnen();
+        }
+
+        void UmwandelnPause()
+        {
+            if (uStop) return;
+            uPause = !uPause;
+            uPauseKnopf.Text = uPause ? "Fortsetzen" : "Pausieren";
+            if (uPause) uFortschritt.Text = uFortschritt.Text.Split('\n')[0] + "\n⏸ Pausiert nach der laufenden PDF. „Fortsetzen“ macht mit der nächsten weiter.";
+            Neuordnen();
+        }
+
+        void UMelden(string text, double anteil)
+        {
+            if (!IsHandleCreated) return;
+            try
+            {
+                BeginInvoke(new Action(delegate
+                {
+                    uFortschritt.Text = text + (uPause ? "\n⏸ Pausiert nach der laufenden PDF. „Fortsetzen“ macht mit der nächsten weiter." : "");
+                    uBalken.Anteil = anteil;
+                    Neuordnen();
+                }));
+            }
+            catch { }
         }
 
         void Melden(string text)
@@ -901,20 +952,40 @@ namespace ModellStarter
             string bibOrdner = nOrdner.Text.Trim();
             string index = IndexOrdner;
             bool indexDa = Bibliothek.Vorhanden(index) && Bibliothek.SqliteFehlt() == null;
-            Beschaeftigt(true, true);
-            nBalken.Visible = false;
-            nUhr.Stop();
-            nStop = false;
-            nFortschritt.ForeColor = Design.Gedaempft;
+            Beschaeftigt(true, false);
+            uStop = false; uPause = false;
+            uPauseKnopf.Text = "Pausieren";
+            uPauseKnopf.Visible = uAbbrechen.Visible = uBalken.Visible = true;
+            uBalken.Anteil = 0;
+            uFortschritt.ForeColor = Design.Gedaempft;
+            uFortschritt.Text = "Startet …";
+            Neuordnen();
             Thread t = new Thread(delegate()
             {
                 int ok = 0, gescannt = 0, nachgetragen = 0;
                 List<string> fehler = new List<string>();
                 string letzte = "";
-                for (int i = 0; i < pdfs.Count && !nStop; i++)
+                DateTime start = DateTime.Now;
+                TimeSpan pausiert = TimeSpan.Zero;
+                for (int i = 0; i < pdfs.Count && !uStop; i++)
                 {
+                    // Pause: vor der nächsten PDF warten, bis „Fortsetzen“ oder „Abbrechen“
+                    if (uPause)
+                    {
+                        DateTime p0 = DateTime.Now;
+                        while (uPause && !uStop) Thread.Sleep(200);
+                        pausiert += DateTime.Now - p0;
+                        if (uStop) break;
+                    }
                     string pdf = pdfs[i];
-                    Melden("Wandelt um (" + (i + 1) + " von " + pdfs.Count + "): " + Path.GetFileName(pdf));
+                    string rest = "";
+                    if (i >= 2)
+                    {
+                        double proDatei = (DateTime.Now - start - pausiert).TotalSeconds / i;
+                        double sek = proDatei * (pdfs.Count - i);
+                        rest = sek < 60 ? " · noch unter 1 Minute" : sek < 3600 ? " · noch etwa " + Math.Ceiling(sek / 60) + " Minuten" : " · noch etwa " + (sek / 3600).ToString("0.0") + " Stunden";
+                    }
+                    UMelden("Wandelt um (" + (i + 1) + " von " + pdfs.Count + rest + "): " + Path.GetFileName(pdf), (double)i / pdfs.Count);
                     try
                     {
                         string ziel;
@@ -946,18 +1017,20 @@ namespace ModellStarter
                     + (neben ? " (Markdown liegt neben der PDF)" : " nach " + zielOrdner)
                     + (gescannt > 0 ? ", " + gescannt + " ohne Text (gescannt, dafür wäre Texterkennung nötig)" : "")
                     + (nachgetragen > 0 ? ", " + nachgetragen + " ins Nachschlagewerk aufgenommen" : "")
-                    + (nStop ? ", abgebrochen" : "") + "."
+                    + (uStop ? ", abgebrochen" : "") + "."
                     + (fehler.Count > 0 ? " Fehler: " + string.Join("; ", fehler.GetRange(0, Math.Min(3, fehler.Count)).ToArray()) + (fehler.Count > 3 ? " …" : "") : "");
                 string oeffnen = ok > 0 ? (neben && pdfs.Count == 1 ? letzte : (neben ? Path.GetDirectoryName(letzte) : zielOrdner)) : null;
                 try
                 {
                     BeginInvoke(new Action(delegate
                     {
-                        Beschaeftigt(false, true);
-                        nFortschritt.ForeColor = fehler.Count > 0 ? Design.Tinte : Design.Gedaempft;
-                        nFortschritt.Text = text;
+                        Beschaeftigt(false, false);
+                        uPauseKnopf.Visible = uAbbrechen.Visible = uBalken.Visible = false;
+                        uFortschritt.ForeColor = fehler.Count > 0 ? Design.Tinte : Design.Gedaempft;
+                        uFortschritt.Text = text;
                         NachschlagewerkAnzeigen();
-                        if (oeffnen != null && !nStop)
+                        Neuordnen();
+                        if (oeffnen != null && !uStop)
                         {
                             try { if (File.Exists(oeffnen)) Plattform.TextOeffnen(oeffnen); else Plattform.OrdnerOeffnen(oeffnen); } catch { }
                         }

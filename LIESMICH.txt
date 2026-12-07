@@ -1,5 +1,13 @@
-Modell-Starter (Version 1.9)
+Modell-Starter (Version 1.9.1)
 =======================================
+
+Neu in 1.9.1: PDF in Markdown umwandeln lässt sich pausieren
+
+- Fortschritt, Balken, Restzeit sowie "Pausieren" und "Abbrechen" stehen
+  jetzt direkt unter "PDF in Markdown umwandeln" (vorher landete der
+  Fortschritt beim Indexieren und der Pause-Knopf tat nichts).
+- Pausieren hält nach der gerade laufenden PDF an, "Fortsetzen" macht
+  mit der nächsten weiter. Die Pause zählt nicht zur Restzeit.
 
 Neu in 1.9: Projekte im Reiter Terminal, Dunkler Modus
 
