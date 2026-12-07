@@ -435,7 +435,7 @@ namespace ModellStarter
         ChatSeite chatSeite;
         TerminalSeite terminalSeite;
         SitzungsKarte sitzungsKarte;
-        Schalter eingebettetSchalter, gedankenSchalter;
+        Schalter eingebettetSchalter, gedankenSchalter, projektGedaechtnisSchalter;
         ComboBox agentenWahl;         // parallele Unteragenten in Claude Code
         int laufendePlaetze = 1;      // -np des laufenden llama-servers
         Label infoFreigaben;
@@ -492,6 +492,12 @@ namespace ModellStarter
             gedankenSchalter.Checked = true;
             gedankenSchalter.CheckedChanged += delegate { ZustandSpeichern(); };
             werte.Inhalt.Controls.Add(gedankenSchalter);
+            // je Projekt eine GEDAECHTNIS.md, die Claude Code mitschreibt
+            projektGedaechtnisSchalter = new Schalter("Projekt-Gedächtnis: Claude Code schreibt wichtige Entscheidungen in GEDAECHTNIS.md im Projektordner");
+            projektGedaechtnisSchalter.Margin = new Padding(0, S(10), 0, 0);
+            projektGedaechtnisSchalter.Checked = true;
+            projektGedaechtnisSchalter.CheckedChanged += delegate { ZustandSpeichern(); };
+            werte.Inhalt.Controls.Add(projektGedaechtnisSchalter);
             // parallele Agenten (CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS)
             TableLayoutPanel agZeile = new TableLayoutPanel();
             agZeile.ColumnCount = 2;
@@ -1146,6 +1152,7 @@ namespace ModellStarter
                 bool einbetten = eingebettetSchalter != null && eingebettetSchalter.Checked && terminalSeite.Moeglich;
                 ClaudeStarter.GedankenEinstellen(konfig, gedankenSchalter == null || gedankenSchalter.Checked);
                 ClaudeStarter.MaxAgenten = AgentenZahl();
+                Gedaechtnis.ProjektVorbereiten(ordner, projektGedaechtnisSchalter == null || projektGedaechtnisSchalter.Checked);
                 Process p = ClaudeStarter.Starten(konfig, ordner, port, kontext, zusatz, einbetten);
                 if (einbetten && p != null)
                 {
@@ -1312,6 +1319,7 @@ namespace ModellStarter
             if (w.TryGetValue("engine", out s) && s == "strata") zustandEngine = "strata";
             if (eingebettetSchalter != null && w.TryGetValue("claude_eingebettet", out s)) eingebettetSchalter.Checked = s == "ja" && !Plattform.IstLinux;
             if (gedankenSchalter != null && w.TryGetValue("claude_gedanken", out s)) gedankenSchalter.Checked = s != "nein";
+            if (projektGedaechtnisSchalter != null && w.TryGetValue("projekt_gedaechtnis", out s)) projektGedaechtnisSchalter.Checked = s != "nein";
             if (agentenWahl != null && w.TryGetValue("claude_agenten", out s)) Wahl.Setzen(agentenWahl, s);
             Wahl.Setzen(engineWahl, zustandEngine);
             zustandGeladen = true;
@@ -1330,6 +1338,7 @@ namespace ModellStarter
                     + "engine=" + (StrataGewaehlt ? "strata" : "llama") + "\r\n"
                     + "claude_eingebettet=" + (eingebettetSchalter != null && eingebettetSchalter.Checked ? "ja" : "nein") + "\r\n"
                     + "claude_agenten=" + (agentenWahl != null ? Wahl.Lesen(agentenWahl) : "auto") + "\r\n"
+                    + "projekt_gedaechtnis=" + (projektGedaechtnisSchalter == null || projektGedaechtnisSchalter.Checked ? "ja" : "nein") + "\r\n"
                     + "claude_gedanken=" + (gedankenSchalter == null || gedankenSchalter.Checked ? "ja" : "nein") + "\r\n"
                     + "farbschema=" + Farbschema.Modus + "\r\n",
                     new UTF8Encoding(false));

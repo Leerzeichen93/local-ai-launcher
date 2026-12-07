@@ -97,6 +97,59 @@ namespace ModellStarter
             catch { }
         }
 
+        // ------------------------------------------------------------ Projekt-Gedächtnis
+        // Je Projektordner eine GEDAECHTNIS.md, die Claude Code selbst pflegt (Entscheidungen, Stand, offene Punkte).
+        // Der Starter legt sie an und bindet sie über einen markierten Block in die CLAUDE.md des Projekts ein
+        // (@GEDAECHTNIS.md: Claude Code liest sie dann bei jedem Start mit). Aus: Block wird entfernt, die Datei bleibt.
+
+        public const string ProjektDatei = "GEDAECHTNIS.md";
+        const string BlockAnfang = "<!-- modell-starter: projekt-gedaechtnis -->", BlockEnde = "<!-- /modell-starter: projekt-gedaechtnis -->";
+
+        public static void ProjektVorbereiten(string ordner, bool an)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(ordner) || !Directory.Exists(ordner)) return;
+                string claudeMd = Path.Combine(ordner, "CLAUDE.md");
+                string alt = File.Exists(claudeMd) ? File.ReadAllText(claudeMd, Encoding.UTF8) : null;
+                string ohne = alt == null ? "" : BlockEntfernen(alt);
+                if (!an)
+                {
+                    if (alt != null && ohne != alt) File.WriteAllText(claudeMd, ohne, new UTF8Encoding(false));
+                    return;
+                }
+                string gedaechtnis = Path.Combine(ordner, ProjektDatei);
+                if (!File.Exists(gedaechtnis))
+                    File.WriteAllText(gedaechtnis,
+                        "# Projekt-Gedächtnis: " + Path.GetFileName(ordner.TrimEnd('\\', '/')) + "\n\n"
+                        + "Wird von Claude Code gepflegt. Du kannst hier auch selbst etwas ergänzen oder korrigieren.\n\n"
+                        + "## Ziel und Stand\n\n## Entscheidungen\n\n## Offene Punkte\n", new UTF8Encoding(false));
+                string block = BlockAnfang + "\n"
+                    + "## Projekt-Gedächtnis\n"
+                    + "@" + ProjektDatei + "\n\n"
+                    + "Führe " + ProjektDatei + " in diesem Ordner laufend mit: Trage jede wichtige Entscheidung (mit kurzer Begründung), "
+                    + "Vorgaben des Nutzers, den aktuellen Stand und offene Punkte knapp und mit Datum ein, sobald sie feststehen, "
+                    + "nicht erst am Ende. Halte die Datei kurz: Veraltetes korrigieren oder streichen statt nur anhängen. "
+                    + "Keine Passwörter oder Schlüssel eintragen.\n"
+                    + BlockEnde + "\n";
+                string neu = ohne.TrimEnd() + (ohne.Trim().Length > 0 ? "\n\n" : "") + block;
+                if (neu != alt) File.WriteAllText(claudeMd, neu, new UTF8Encoding(false));
+            }
+            catch { }
+        }
+
+        static string BlockEntfernen(string text)
+        {
+            int a = text.IndexOf(BlockAnfang, StringComparison.Ordinal);
+            if (a < 0) return text;
+            int e = text.IndexOf(BlockEnde, a, StringComparison.Ordinal);
+            if (e < 0) return text;
+            e += BlockEnde.Length;
+            while (e < text.Length && (text[e] == '\r' || text[e] == '\n')) e++;
+            string r = text.Substring(0, a).TrimEnd() + (e < text.Length ? "\n\n" + text.Substring(e) : "\n");
+            return r.Trim().Length == 0 ? "" : r;
+        }
+
         // ------------------------------------------------------------ Hardware
 
         [StructLayout(LayoutKind.Sequential)]
