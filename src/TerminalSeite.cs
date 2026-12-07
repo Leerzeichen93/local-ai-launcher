@@ -27,6 +27,25 @@ namespace ModellStarter
         public Knopf Knopf;
     }
 
+    // Behälter der eingebetteten Konsole. Ein Klick in die Konsole (fremdes Fenster) kommt bei WinForms nicht an;
+    // Windows meldet ihn aber dem Elternfenster (WM_PARENTNOTIFY). Dann holt der Starter die Tastatur in die Konsole.
+    class KonsolenBehaelter : Panel
+    {
+        public event Action Angeklickt;
+        const int WM_PARENTNOTIFY = 0x0210, WM_LBUTTONDOWN = 0x0201, WM_RBUTTONDOWN = 0x0204, WM_MBUTTONDOWN = 0x0207;
+
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == WM_PARENTNOTIFY)
+            {
+                int was = (int)((long)m.WParam & 0xFFFF);
+                if ((was == WM_LBUTTONDOWN || was == WM_RBUTTONDOWN || was == WM_MBUTTONDOWN) && Angeklickt != null && IsHandleCreated)
+                    try { BeginInvoke(Angeklickt); } catch { }
+            }
+            base.WndProc(ref m);
+        }
+    }
+
     class TerminalSeite : Panel
     {
         [DllImport("user32.dll", SetLastError = true)] static extern IntPtr SetParent(IntPtr kind, IntPtr eltern);
@@ -221,7 +240,9 @@ namespace ModellStarter
             {
                 // Die Konsole (conhost) hat eine andere DPI-Einstellung als der Starter. Windows erlaubt SetParent
                 // über solche Grenzen nur in ein Fenster, das mit „gemischter“ DPI-Einstellung erzeugt wurde.
-                s.Behaelter = new Panel();
+                KonsolenBehaelter kb = new KonsolenBehaelter();
+                kb.Angeklickt += delegate { Fokus(); };
+                s.Behaelter = kb;
                 s.Behaelter.BackColor = Design.NavyGedrueckt;
                 s.Behaelter.Margin = new Padding(0);
                 s.Behaelter.Bounds = new Rectangle(0, 0, wirt.ClientSize.Width, wirt.ClientSize.Height);

@@ -16,7 +16,7 @@ namespace ModellStarter
 {
     class Hauptfenster : Form
     {
-        public const string Version = "1.9.3";
+        public const string Version = "1.9.4";
 
         readonly Konfiguration konfig;
         readonly ServerSteuerung server = new ServerSteuerung();
@@ -110,6 +110,12 @@ namespace ModellStarter
                 StarterVersionPruefen();
             };
             FormClosing += BeimSchliessen;
+            // zurück aus einem anderen Programm: Tastatur wieder in die Claude-Code-Konsole, wenn der Reiter „Terminal“ offen ist
+            Activated += delegate
+            {
+                if (terminalSeite != null && terminalSeite.Visible)
+                    try { BeginInvoke(new MethodInvoker(terminalSeite.Fokus)); } catch { }
+            };
         }
 
         static int S(int px) { return Design.S(px); }

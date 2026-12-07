@@ -1,5 +1,12 @@
-Modell-Starter (Version 1.9.3)
+Modell-Starter (Version 1.9.4)
 =======================================
+
+Neu in 1.9.4: Terminal nimmt Eingaben nach einem Fensterwechsel sofort an
+
+- Kommst du aus einem anderen Programm zurück in den Starter, geht die
+  Tastatur gleich wieder in die Claude-Code-Sitzung im Reiter "Terminal".
+  Ein Klick in die Sitzung holt sie ebenfalls dorthin. Der Umweg über
+  einen anderen Reiter ist nicht mehr nötig.
 
 Neu in 1.9.3: Starter-Update, ohne die KI anzuhalten
 
