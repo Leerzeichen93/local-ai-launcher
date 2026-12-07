@@ -394,7 +394,7 @@ namespace ModellStarter
             editor.Visible = false;
             eTitel = Design.Text("Vorlage bearbeiten", 17, Design.Tinte, true);
             editor.Controls.Add(eTitel);
-            editor.Controls.Add(Beschriftung("Name (kurz, z. B. navy-praezision-design)"));
+            editor.Controls.Add(Beschriftung("Name (kurz, z. B. mein-design)"));
             eName = Einzeilig();
             editor.Controls.Add(eName);
             editor.Controls.Add(Beschriftung("Wann verwenden? Ein Satz, danach entscheidet Claude Code, ob es die Vorlage lädt."));

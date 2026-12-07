@@ -283,8 +283,8 @@ Gedächtnis
 
 Vorlagen (Skills)
 - Anleitungen, die Claude Code selbst lädt, wenn eine Aufgabe zur
-  Beschreibung passt. Mitgeliefert: "navy-praezision-design" mit allen
-  Farben, Schriften und Regeln des Designs.
+  Beschreibung passt. Eigene Vorlagen in starter\skills werden beim
+  Start übernommen.
 - Je Vorlage ein Schalter (an/aus), "Bearbeiten" und "Löschen".
   "Neue Vorlage": Name, ein Satz "Wann verwenden?" und der Inhalt.
 - Gespeichert in claude-daten\skills (aus: claude-daten\skills-aus).

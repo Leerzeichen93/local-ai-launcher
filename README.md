@@ -35,7 +35,6 @@ Ausführlich: [EINRICHTUNG.txt](EINRICHTUNG.txt).
 | `src/websuche/` | MCP-Dienst Websuche |
 | `schrift/` | Schrift Inter (OFL-Lizenz) |
 | `bilder/` | Logo und Wasserzeichen |
-| `skills/` | Design-Vorgaben „Navy Präzision“ |
 | `werkzeuge/` | Installationsskript für Claude Code; heruntergeladene Werkzeuge landen hier, werden aber nicht ins Repository übernommen |
 
 Nicht im Repository (siehe `.gitignore`): gebaute `.exe`-Dateien, Modelle, Profile, Logs, Benchmark-Ergebnisse, Chats, Index-Datenbanken und persönliche Einstellungen.
