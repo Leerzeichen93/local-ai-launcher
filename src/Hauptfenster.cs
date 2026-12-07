@@ -16,7 +16,7 @@ namespace ModellStarter
 {
     class Hauptfenster : Form
     {
-        public const string Version = "1.8";
+        public const string Version = "1.9";
 
         readonly Konfiguration konfig;
         readonly ServerSteuerung server = new ServerSteuerung();
@@ -119,7 +119,7 @@ namespace ModellStarter
             Panel kopf = new Panel();
             kopf.Dock = DockStyle.Top;
             kopf.Height = S(64);
-            kopf.BackColor = Design.Weiss;
+            kopf.BackColor = Design.Flaeche;
             kopf.Paint += delegate(object s, PaintEventArgs e)
             {
                 using (Pen p = new Pen(Design.Linie)) e.Graphics.DrawLine(p, 0, kopf.Height - 1, kopf.Width, kopf.Height - 1);
@@ -155,7 +155,7 @@ namespace ModellStarter
             heroTitel = new MalText(hero, "Kein Modell gewählt", Design.SchriftHalbfett(28), Design.Weiss);
             heroPunkt = new MalText(hero, "●", Design.Schrift(15), Design.Gedaempft);
             heroStatus = new MalText(hero, "Aus", Design.SchriftHalbfett(15), Design.Weiss);
-            heroDetail = new MalText(hero, "", Design.Schrift(15), Design.Linie2);
+            heroDetail = new MalText(hero, "", Design.Schrift(15), Farbschema.NebentextAufNavy);
 
             knopfStart = new Knopf("Server starten", KnopfArt.Akzent);
             knopfStart.Click += delegate { ServerStarten(); };
@@ -261,7 +261,7 @@ namespace ModellStarter
             engineZeile.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             engineZeile.AutoSize = true;
             engineZeile.Dock = DockStyle.Top;
-            engineZeile.BackColor = Design.Weiss;
+            engineZeile.BackColor = Design.Flaeche;
             engineZeile.Margin = new Padding(0, 0, 0, S(10));
             Label engineText = Design.Text("Engine", 14, Design.Tinte, true);
             engineText.Margin = new Padding(0, S(8), S(10), 0);
@@ -296,7 +296,7 @@ namespace ModellStarter
             strataFeld.Geaendert += delegate { if (StrataGewaehlt) EngineAnzeigen(); BenchmarkModelle(); };
             Panel listenFlaeche = new Panel();
             listenFlaeche.Dock = DockStyle.Fill;
-            listenFlaeche.BackColor = Design.Weiss;
+            listenFlaeche.BackColor = Design.Flaeche;
             listenFlaeche.Margin = new Padding(0);
             listenFlaeche.Controls.Add(modellListe);
             listenFlaeche.Controls.Add(strataFeld);
@@ -311,7 +311,7 @@ namespace ModellStarter
             FlowLayoutPanel listenKnoepfe = new FlowLayoutPanel();
             listenKnoepfe.AutoSize = true;
             listenKnoepfe.WrapContents = true;
-            listenKnoepfe.BackColor = Design.Weiss;
+            listenKnoepfe.BackColor = Design.Flaeche;
             listenKnoepfe.Margin = new Padding(0);
             Knopf neuLaden = new Knopf("Liste neu laden", KnopfArt.Sekundaer);
             neuLaden.Margin = new Padding(0, 0, S(8), 0);
@@ -371,6 +371,11 @@ namespace ModellStarter
             chatSeite.Modell = delegate { return server.ModellName ?? ""; };
             chatSeite.Schluessel = delegate { return BenchmarkLauf.Schluessel; };
             terminalSeite = new TerminalSeite();
+            terminalSeite.Projekt = delegate { return projektFeld.Text.Trim(); };
+            terminalSeite.Projekte = delegate { return projektKarte.Liste(); };
+            terminalSeite.ProjektWaehlen = delegate(string pfad) { projektKarte.Wechseln(pfad); };
+            terminalSeite.NeuesProjekt = delegate { projektKarte.NeuesProjekt(); };
+            terminalSeite.NeueSitzung = delegate { ClaudeCodeStarten(); };
             seiten = new Control[] { einstellungsSeite, chatSeite, claudeSeite, terminalSeite, werkzeugSeite, gedaechtnisSeite, benchmarkSeite, logSeite, new HilfeSeite() };
             foreach (Control c in seiten) { c.Dock = DockStyle.Fill; rechts.Controls.Add(c); }
             SeiteZeigen(0);
@@ -391,7 +396,7 @@ namespace ModellStarter
             bool gewaehlt = e.Item.Selected;
             bool laeuft = server.Laeuft && server.ModellName == m.Name;
 
-            using (SolidBrush b = new SolidBrush(gewaehlt ? Design.AkzentHell : Design.Weiss)) g.FillRectangle(b, r);
+            using (SolidBrush b = new SolidBrush(gewaehlt ? Design.AkzentHell : Design.Flaeche)) g.FillRectangle(b, r);
             if (gewaehlt)
                 using (SolidBrush b = new SolidBrush(Design.Akzent)) g.FillRectangle(b, r.X, r.Y + S(8), S(3), r.Height - S(16));
             using (Pen p = new Pen(Design.Linie)) g.DrawLine(p, r.X, r.Bottom - 1, r.Right, r.Bottom - 1);
@@ -439,6 +444,7 @@ namespace ModellStarter
             {
                 projektFeld.Text = projektKarte.Ordner;
                 if (sitzungsKarte != null) sitzungsKarte.Aktualisieren();
+                if (terminalSeite != null) terminalSeite.ProjektGewechselt();
             };
             OrdnerAblageErlauben(projektKarte);
             spalte.Controls.Add(projektKarte);
@@ -495,7 +501,7 @@ namespace ModellStarter
             z.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             z.AutoSize = true;
             z.Dock = DockStyle.Top;
-            z.BackColor = Design.Weiss;
+            z.BackColor = Design.Flaeche;
             z.Margin = new Padding(0, S(4), 0, S(4));
             z.Controls.Add(Design.Text(name, 14, Design.Gedaempft, false), 0, 0);
             Label wert = Design.Text("", 14, Design.Tinte, true);
@@ -536,7 +542,7 @@ namespace ModellStarter
             logFeld.Dock = DockStyle.Fill;
             logFeld.ReadOnly = true;
             Kopiermenue.Fuer(logFeld);
-            logFeld.BackColor = Design.Weiss;
+            logFeld.BackColor = Design.Flaeche;
             logFeld.ForeColor = Design.Tinte;
             logFeld.Font = Design.Festbreite(13);
             logFeld.WordWrap = false;
@@ -548,7 +554,7 @@ namespace ModellStarter
             FlowLayoutPanel knoepfe = new FlowLayoutPanel();
             knoepfe.AutoSize = true;
             knoepfe.WrapContents = false;
-            knoepfe.BackColor = Design.Weiss;
+            knoepfe.BackColor = Design.Flaeche;
             knoepfe.Margin = new Padding(0, S(12), 0, 0);
             Knopf leeren = new Knopf("Log leeren", KnopfArt.Sekundaer);
             leeren.Click += delegate { logFeld.Clear(); };
@@ -578,10 +584,11 @@ namespace ModellStarter
             fuss.Height = S(76);
             fuss.BackColor = Design.Navy;
             fuss.Padding = new Padding(S(32), S(14), S(32), S(14));
-            fuss.ColumnCount = 4;
+            fuss.ColumnCount = 5;
             fuss.RowCount = 1;
             fuss.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             fuss.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            fuss.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             fuss.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             fuss.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             fuss.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -612,9 +619,22 @@ namespace ModellStarter
             kopieren.Click += delegate { if (kommandozeileFeld.Text.Length > 0) Clipboard.SetText(kommandozeileFeld.Text); };
             fuss.Controls.Add(kopieren, 2, 0);
 
-            Label version = Design.Text("Version " + Version, 13, Design.Linie2, false);
+            // Hell/Dunkel umschalten (sofort, ohne Neustart)
+            Knopf modus = new Knopf(Design.Dunkel ? "Heller Modus" : "Dunkler Modus", KnopfArt.AufNavy);
+            modus.Margin = new Padding(0, 0, S(16), 0);
+            modus.Anchor = AnchorStyles.Left;
+            modus.Click += delegate
+            {
+                Farbschema.Umschalten(!Design.Dunkel);
+                modus.Text = Design.Dunkel ? "Heller Modus" : "Dunkler Modus";
+                ZustandSpeichern();
+            };
+            new ToolTip().SetToolTip(modus, "Zwischen hellem und dunklem Farbschema wechseln");
+            fuss.Controls.Add(modus, 3, 0);
+
+            Label version = Design.Text("Version " + Version, 13, Farbschema.NebentextAufNavy, false);
             version.Anchor = AnchorStyles.Right;
-            fuss.Controls.Add(version, 3, 0);
+            fuss.Controls.Add(version, 4, 0);
             return fuss;
         }
 
@@ -637,6 +657,7 @@ namespace ModellStarter
             // Im Benchmark wählt man die Modelle dort; die linke Liste macht Platz
             if (modellKarte != null) { bool liste = nr != 1 && nr != 3 && nr != 6 && nr != 8; modellKarte.Visible = liste; modellAbstand.Visible = liste; }
             if (reiter != null && reiter.Gewaehlt != nr) reiter.Gewaehlt = nr;
+            if (nr == 3 && terminalSeite != null) terminalSeite.ProjektGewechselt();
             if (nr == 2) { ClaudeInfoAktualisieren(); if (projektKarte != null) projektKarte.Fuellen(); if (sitzungsKarte != null) { sitzungsKarte.Aktualisieren(); } }
         }
 
@@ -1089,7 +1110,7 @@ namespace ModellStarter
                 if (einbetten && p != null)
                 {
                     string name = titel ?? Path.GetFileName(ordner.TrimEnd('\\', '/'));
-                    terminalSeite.Aufnehmen(p, name, delegate(string hinweis) { LogZeileAnhaengen("[Starter] " + hinweis); });
+                    terminalSeite.Aufnehmen(p, name, ordner, delegate(string hinweis) { LogZeileAnhaengen("[Starter] " + hinweis); });
                     SeiteZeigen(3);
                 }
             }
@@ -1196,7 +1217,7 @@ namespace ModellStarter
         void LogZeileAnhaengen(string zeile)
         {
             Color schrift = Design.Tinte;
-            Color hinterg = Design.Weiss;
+            Color hinterg = Design.Flaeche;
             string klein = zeile.ToLowerInvariant();
 
             if (zeile.StartsWith("[Starter] FEHLER")) schrift = Design.Schlecht;
@@ -1254,7 +1275,8 @@ namespace ModellStarter
                     + "modell=" + (aktuellesModell != null ? aktuellesModell.Pfad : "") + "\r\n"
                     + "projektordner=" + projektFeld.Text.Trim() + "\r\n"
                     + "engine=" + (StrataGewaehlt ? "strata" : "llama") + "\r\n"
-                    + "claude_eingebettet=" + (eingebettetSchalter != null && eingebettetSchalter.Checked ? "ja" : "nein") + "\r\n",
+                    + "claude_eingebettet=" + (eingebettetSchalter != null && eingebettetSchalter.Checked ? "ja" : "nein") + "\r\n"
+                    + "design=" + (Design.Dunkel ? "dunkel" : "hell") + "\r\n",
                     new UTF8Encoding(false));
             }
             catch { }

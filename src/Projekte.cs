@@ -64,7 +64,7 @@ namespace ModellStarter
             FlowLayoutPanel reihe = new FlowLayoutPanel();
             reihe.AutoSize = true;
             reihe.WrapContents = true;
-            reihe.BackColor = Design.Weiss;
+            reihe.BackColor = Design.Flaeche;
             reihe.Margin = new Padding(0, S(10), 0, 0);
             Knopf neu = new Knopf("Neues Projekt …", KnopfArt.Sekundaer);
             neu.Margin = new Padding(0, 0, S(8), S(4));
@@ -98,6 +98,15 @@ namespace ModellStarter
                 if (v.Length > 0 && !InListe(v)) Merken(v);
                 Fuellen();
             }
+        }
+
+        // alle Projekte in der Reihenfolge der Auswahlliste (zuletzt benutzte zuerst)
+        public List<string> Liste()
+        {
+            if (wahl.Items.Count == 0) Fuellen();
+            List<string> l = new List<string>();
+            foreach (object o in wahl.Items) l.Add(((Wahl)o).Wert);
+            return l;
         }
 
         // Liste neu aufbauen (z. B. nach neuen Sitzungen)
@@ -179,7 +188,7 @@ namespace ModellStarter
             info.Text = t.ToString();
         }
 
-        void NeuesProjekt()
+        public void NeuesProjekt()
         {
             string name = Eingabe.Fragen(FindForm(), "Neues Projekt", "Name des Projekts (wird ein Ordner in " + Kurz(konfig.ProjekteOrdner, 40) + "):", "", "Anlegen");
             if (name == null) return;
@@ -234,7 +243,7 @@ namespace ModellStarter
             Wechseln(naechstes);
         }
 
-        void Wechseln(string p)
+        public void Wechseln(string p)
         {
             ordner = p.TrimEnd('\\', '/');
             Fuellen();

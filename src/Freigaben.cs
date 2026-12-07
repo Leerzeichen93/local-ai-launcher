@@ -388,7 +388,7 @@ namespace ModellStarter
                 + "Ihre Ordner gibt er Claude Code beim Start mit, damit es sie findet. Liegt etwas woanders, mit „Ordner wählen …“ den Installationsordner zeigen.");
             FlowLayoutPanel kr = new FlowLayoutPanel();
             kr.AutoSize = true;
-            kr.BackColor = Design.Weiss;
+            kr.BackColor = Design.Flaeche;
             kr.Margin = new Padding(0, 0, 0, S(8));
             suchKnopf = new Knopf("Erneut suchen", KnopfArt.Sekundaer);
             suchKnopf.Click += delegate { Suchen(null); };
@@ -406,7 +406,7 @@ namespace ModellStarter
             gefundenListe.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             gefundenListe.AutoSize = true;
             gefundenListe.Dock = DockStyle.Top;
-            gefundenListe.BackColor = Design.Weiss;
+            gefundenListe.BackColor = Design.Flaeche;
             gefundenListe.Margin = new Padding(0);
             gefunden.Inhalt.Controls.Add(gefundenListe);
 
@@ -454,7 +454,7 @@ namespace ModellStarter
 
             FlowLayoutPanel tr = new FlowLayoutPanel();
             tr.AutoSize = true;
-            tr.BackColor = Design.Weiss;
+            tr.BackColor = Design.Flaeche;
             tr.Margin = new Padding(0, S(8), 0, 0);
             testFrage = new TextBox();
             testFrage.Font = Design.Schrift(14);
@@ -731,7 +731,7 @@ namespace ModellStarter
                 z.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
                 z.AutoSize = true;
                 z.Dock = DockStyle.Top;
-                z.BackColor = Design.Weiss;
+                z.BackColor = Design.Flaeche;
                 z.Margin = new Padding(0, S(4), 0, S(6));
                 Label n = Design.Text(g.Name, 14, Design.Tinte, true);
                 n.Margin = new Padding(0, S(4), S(12), 0);
@@ -788,7 +788,7 @@ namespace ModellStarter
             z.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             z.AutoSize = true;
             z.Dock = DockStyle.Top;
-            z.BackColor = Design.Weiss;
+            z.BackColor = Design.Flaeche;
             z.Margin = new Padding(0, S(4), 0, S(6));
             Label n = Design.Text(name, 14, Design.Tinte, true);
             n.Margin = new Padding(0, S(4), S(12), 0);

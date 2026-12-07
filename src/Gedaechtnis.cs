@@ -370,7 +370,7 @@ namespace ModellStarter
             vorlagenListe.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             vorlagenListe.AutoSize = true;
             vorlagenListe.Dock = DockStyle.Top;
-            vorlagenListe.BackColor = Design.Weiss;
+            vorlagenListe.BackColor = Design.Flaeche;
             v.Inhalt.Controls.Add(vorlagenListe);
             FlowLayoutPanel vr = Reihe();
             vr.Margin = new Padding(0, S(10), 0, 0);
@@ -389,7 +389,7 @@ namespace ModellStarter
             editor.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             editor.AutoSize = true;
             editor.Dock = DockStyle.Top;
-            editor.BackColor = Design.Weiss;
+            editor.BackColor = Design.Flaeche;
             editor.Margin = new Padding(0, S(16), 0, 0);
             editor.Visible = false;
             eTitel = Design.Text("Vorlage bearbeiten", 17, Design.Tinte, true);
@@ -439,7 +439,7 @@ namespace ModellStarter
             FlowLayoutPanel r = new FlowLayoutPanel();
             r.AutoSize = true;
             r.WrapContents = true;
-            r.BackColor = Design.Weiss;
+            r.BackColor = Design.Flaeche;
             r.Margin = new Padding(0, 0, 0, S(10));
             return r;
         }
@@ -550,7 +550,7 @@ namespace ModellStarter
                 z.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
                 z.AutoSize = true;
                 z.Dock = DockStyle.Top;
-                z.BackColor = Design.Weiss;
+                z.BackColor = Design.Flaeche;
                 z.Margin = new Padding(0, S(4), 0, S(8));
                 Schalter s = new Schalter(v.Name);
                 s.Checked = v.Aktiv;

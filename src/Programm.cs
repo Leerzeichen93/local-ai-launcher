@@ -44,6 +44,17 @@ namespace ModellStarter
                     "Modell-Starter", MessageBoxButtons.OK, MessageBoxIcon.Error);
             };
 
+            // Farbschema (hell/dunkel) vor dem Aufbau der Fenster setzen
+            try
+            {
+                string zustand = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "zustand.ini");
+                System.Collections.Generic.Dictionary<string, string> w = IniDatei.Lesen(zustand);
+                string d;
+                Farbschema.Setzen(w.TryGetValue("design", out d) && d == "dunkel");
+            }
+            catch { }
+            Farbschema.Beobachten();
+
             Application.Run(new Hauptfenster(Konfiguration.Laden()));
         }
     }

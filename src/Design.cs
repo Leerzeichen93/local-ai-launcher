@@ -16,24 +16,27 @@ namespace ModellStarter
     static class Design
     {
         // Farben
-        public static readonly Color Navy = Farbe("#0a2a3c");
-        public static readonly Color NavyHover = Farbe("#14405a");
-        public static readonly Color NavyGedrueckt = Farbe("#061c29");
-        public static readonly Color Akzent = Farbe("#3bacc6");
-        public static readonly Color AkzentText = Farbe("#1d7f96");
-        public static readonly Color AkzentHell = Farbe("#eaf6f9");
-        public static readonly Color AkzentLinie = Farbe("#bfe3ec");
-        public static readonly Color Tinte = Farbe("#20242b");
-        public static readonly Color Tinte2 = Farbe("#3e4652");
-        public static readonly Color Gedaempft = Farbe("#5c6675");
-        public static readonly Color Linie = Farbe("#e8ecf1");
-        public static readonly Color Linie2 = Farbe("#d5dce5");
-        public static readonly Color Weiss = Farbe("#ffffff");
-        public static readonly Color Hintergrund = Farbe("#f5f8fc");
-        public static readonly Color Ok = Farbe("#18a558");
-        public static readonly Color Warnung = Farbe("#f2a900");
-        public static readonly Color Schlecht = Farbe("#d93f3f");
-        public static readonly Color Info = Farbe("#2e7cf6");
+        public static Color Navy = Farbe("#0a2a3c");
+        public static Color NavyHover = Farbe("#14405a");
+        public static Color NavyGedrueckt = Farbe("#061c29");
+        public static Color Akzent = Farbe("#3bacc6");
+        public static Color AkzentText = Farbe("#1d7f96");
+        public static Color AkzentHell = Farbe("#eaf6f9");
+        public static Color AkzentLinie = Farbe("#bfe3ec");
+        public static Color Tinte = Farbe("#20242b");
+        public static Color Tinte2 = Farbe("#3e4652");
+        public static Color Gedaempft = Farbe("#5c6675");
+        public static Color Linie = Farbe("#e8ecf1");
+        public static Color Linie2 = Farbe("#d5dce5");
+        public static Color Weiss = Farbe("#ffffff");
+        public static Color Hintergrund = Farbe("#f5f8fc");
+        public static Color Ok = Farbe("#18a558");
+        public static Color Warnung = Farbe("#f2a900");
+        public static Color Schlecht = Farbe("#d93f3f");
+        public static Color Info = Farbe("#2e7cf6");
+        public static Color Flaeche = Farbe("#ffffff");   // Karten, Kopfzeile, Fenster (im Dunkel-Modus dunkel)
+        public static Color Feld = Farbe("#ffffff");      // Eingabefelder
+        public static bool Dunkel;                         // Dunkel-Modus an (Farbschema.cs)
 
         // Radien und Abstände (in Pixeln bei 100 %)
         public const int RadiusBedien = 12;

@@ -192,7 +192,7 @@ namespace ModellStarter
         {
             for (Control c = Parent; c != null; c = c.Parent)
                 if (c.BackColor.A == 255) return c.BackColor;
-            return Design.Weiss;
+            return Design.Flaeche;
         }
 
         protected override void OnMouseEnter(EventArgs e) { ueber = true; Invalidate(); base.OnMouseEnter(e); }
@@ -211,7 +211,7 @@ namespace ModellStarter
             g.Clear(Untergrund());
             g.SmoothingMode = SmoothingMode.AntiAlias;
             Rectangle r = new Rectangle(1, 1, Width - 3, Height - 3);
-            using (SolidBrush b = new SolidBrush(ueber ? Design.AkzentHell : Design.Weiss)) g.FillEllipse(b, r);
+            using (SolidBrush b = new SolidBrush(ueber ? Design.AkzentHell : Design.Flaeche)) g.FillEllipse(b, r);
             using (Pen p = new Pen(ueber ? Design.Akzent : Design.Linie2, Design.S(1))) g.DrawEllipse(p, r);
             TextRenderer.DrawText(g, "?", Design.SchriftHalbfett(13), ClientRectangle, Design.AkzentText,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
@@ -239,14 +239,14 @@ namespace ModellStarter
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
-            BackColor = Design.Weiss;
+            BackColor = Design.Flaeche;
             KeyPreview = true;
 
             TableLayoutPanel t = new TableLayoutPanel();
             t.ColumnCount = 1;
             t.AutoSize = true;
             t.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            t.BackColor = Design.Weiss;
+            t.BackColor = Design.Flaeche;
             t.Padding = new Padding(Design.S(18), Design.S(14), Design.S(18), Design.S(16));
             Label k = Design.Text(titel, 14, Design.Tinte, true);
             k.Margin = new Padding(0, 0, 0, Design.S(6));
@@ -312,7 +312,7 @@ namespace ModellStarter
             }
             FlowLayoutPanel einrKnoepfe = new FlowLayoutPanel();
             einrKnoepfe.AutoSize = true;
-            einrKnoepfe.BackColor = Design.Weiss;
+            einrKnoepfe.BackColor = Design.Flaeche;
             einrKnoepfe.Margin = new Padding(0, Design.S(4), 0, 0);
             Knopf anleitung = new Knopf("Einrichtungsanleitung öffnen", KnopfArt.Sekundaer);
             anleitung.Click += delegate { DateiOeffnen(System.IO.Path.Combine(Application.StartupPath, "EINRICHTUNG.txt")); };
@@ -333,12 +333,13 @@ namespace ModellStarter
             Eintrag(k, "Server", "Alle Einstellungen für llama-server als Schalter, Listen und Regler. Unten im Fenster steht die fertige Kommandozeile, „Kopieren“ legt sie in die Zwischenablage.");
             Eintrag(k, "Chat", "Chatfenster direkt im Starter, wie bei claude.ai: links die gespeicherten Chats, rechts der Verlauf. Einen alten Chat anklicken und einfach weiterschreiben, auch nach einem Neustart von Modell oder Starter und auch mit einem anderen Modell. Enter sendet, Umschalt+Enter macht eine neue Zeile. „Gedächtnis mitschicken“ gibt dem Modell den Text aus dem Reiter „Gedächtnis“ mit. Die Chats liegen im Ordner chats neben dem Starter. Die Gedanken des Modells lassen sich per Klick auf- und zuklappen. Unten stehen Token pro Sekunde, Anzahl Token und der genutzte Kontext, dieselben Werte auch klein unter jeder Antwort. Rechtsklick kopiert Text.");
             Eintrag(k, "Claude Code", "Oben unter „Projekt“ wählst du, woran Claude Code arbeitet, wie bei Claude im Browser. In der Liste stehen die Ordner im Projekte-Ordner, Ordner mit früheren Sitzungen und selbst hinzugefügte. „Neues Projekt …“ legt einen Ordner an, „Aus Liste nehmen“ blendet nur aus (der Ordner bleibt). Beim Wechsel zeigt „Frühere Sitzungen“ die Sitzungen dieses Projekts. Dann eine neue Sitzung starten. Kontext und Port übernimmt der Starter automatisch. Unter „Frühere Sitzungen“ stehen alle bisherigen Unterhaltungen mit Datum und Projekt: „Weiterführen“ öffnet sie wieder mit dem ganzen Verlauf (claude --resume), „Letzte im Projekt fortsetzen“ nimmt die jüngste. „Umbenennen“ vergibt einen Namen für die Liste, „Löschen“ verschiebt nach claude-daten\\sitzungen-geloescht.");
-            Eintrag(k, "Terminal", "Ist im Reiter „Claude Code“ der Schalter „Im Starter anzeigen“ an, läuft Claude Code hier im Starter statt in einem eigenen Fenster. Mehrere Sitzungen gleichzeitig sind möglich, oben umschalten. In das schwarze Feld klicken, dann tippen. „In eigenem Fenster“ löst eine Sitzung heraus, „Sitzung beenden“ beendet sie (weiterführen geht später trotzdem).");
+            Eintrag(k, "Terminal", "Ist im Reiter „Claude Code“ der Schalter „Im Starter anzeigen“ an, läuft Claude Code hier im Starter statt in einem eigenen Fenster. Oben stehen deine Projekte: das aktuelle hervorgehoben, daneben die anderen zum Wechseln (die Zahl zeigt laufende Sitzungen), „+“ legt ein neues Projekt an. Darunter die laufenden Sitzungen des Projekts, mehrere gleichzeitig sind möglich. In das schwarze Feld klicken, dann tippen. „In eigenem Fenster“ löst eine Sitzung heraus, „Sitzung beenden“ beendet sie (weiterführen geht später trotzdem).");
             Eintrag(k, "Werkzeuge", "Was Claude Code darf: je Werkzeug (Dateien lesen, ändern, Befehle, Webseiten) und je Programm (Git, Python, pip, Node.js, curl, Löschen) die Stufe Aus, Fragt oder Erlaubt. Unter „Programme auf diesem Rechner“ sucht der Starter Android SDK, Android Studio, Java, Gradle, .NET und mehr selbst; liegt etwas woanders, „Ordner wählen …“. Deren Ordner bekommt Claude Code beim Start mit. „Websuche im Internet“ lässt Claude Code mit dem lokalen Modell im Internet suchen und Webseiten lesen (DuckDuckGo ohne Konto, Brave mit Schlüssel oder SearXNG). Unten steht, mit welchen Schaltern Claude Code startet. Gilt ab dem nächsten Start von Claude Code.");
             Eintrag(k, "Gedächtnis", "Langzeitgedächtnis für Claude Code: ein Text (CLAUDE.md), den Claude Code bei jedem Start liest, mit Sprache, Vorlieben und Arbeitsweise. Die Hardware trägt der Starter auf Wunsch selbst ein. Darunter die Vorlagen (Skills), z. B. das Design „Navy Präzision“: anlegen, bearbeiten, ein- und ausschalten. Ganz unten das Nachschlagewerk (siehe unten).");
             Eintrag(k, "Benchmark", "Eine feste Aufgabe oder ein ganzes Aufgabenpaket an ein oder mehrere Modelle schicken und Geschwindigkeit, Tokens, Dauer und Speicher vergleichen. Beim Aufgabenpaket prüft der Starter die Antworten selbst und zeigt die Punkte in der Vergleichstabelle. Temperatur und Seed sorgen für vergleichbare Läufe. „Mitlesen“ zeigt die Antwort live. Einzelne oder abgebrochene Läufe lassen sich in der Tabelle löschen.");
             Eintrag(k, "Log", "Die Ausgabe von llama-server in Farbe. Fehler sind rot, Warnungen gelb. Jeder Start wird zusätzlich im Ordner logs gespeichert.");
             Eintrag(k, "Hilfe", "Diese Seite. Mit der Taste F1 kommst du jederzeit hierher.");
+            Eintrag(k, "Dunkler Modus", "Unten rechts neben „Kopieren“ schaltest du zwischen hellem und dunklem Farbschema um. Das geht sofort, ohne Neustart, und bleibt beim nächsten Start erhalten.");
 
             k = NeueKarte("Zwei Engines: llama.cpp und Strata", "Links über der Modellliste unter „Engine“ wählen.");
             Eintrag(k, "llama.cpp", "Startet beliebige .gguf-Dateien aus dem Modellordner. Alle Einstellungen im Reiter „Server“ gelten nur hierfür.");

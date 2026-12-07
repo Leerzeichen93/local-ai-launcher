@@ -308,7 +308,7 @@ namespace ModellStarter
             FlowLayoutPanel r = new FlowLayoutPanel();
             r.AutoSize = true;
             r.WrapContents = true;
-            r.BackColor = Design.Weiss;
+            r.BackColor = Design.Flaeche;
             r.Margin = new Padding(0);
             r.Anchor = AnchorStyles.Left | AnchorStyles.Right;
             return r;
@@ -353,7 +353,7 @@ namespace ModellStarter
 
             Panel flaeche = new Panel();
             flaeche.Dock = DockStyle.Fill;
-            flaeche.BackColor = Design.Weiss;
+            flaeche.BackColor = Design.Flaeche;
             flaeche.Margin = new Padding(0);
 
             mitlesen = new RichTextBox();
@@ -361,7 +361,7 @@ namespace ModellStarter
             mitlesen.ReadOnly = true;
             Kopiermenue.Fuer(mitlesen);
             mitlesen.BorderStyle = BorderStyle.None;
-            mitlesen.BackColor = Design.Weiss;
+            mitlesen.BackColor = Design.Flaeche;
             mitlesen.Font = Design.Festbreite(13);
             mitlesen.DetectUrls = false;
             mitlesen.HideSelection = false;
@@ -373,7 +373,7 @@ namespace ModellStarter
 
             FlowLayoutPanel knoepfe = new FlowLayoutPanel();
             knoepfe.AutoSize = true;
-            knoepfe.BackColor = Design.Weiss;
+            knoepfe.BackColor = Design.Flaeche;
             knoepfe.Margin = new Padding(0, S(12), 0, 0);
             Knopf excel = new Knopf(Plattform.IstLinux ? "Tabelle öffnen" : "Tabelle in Excel öffnen", KnopfArt.Sekundaer);
             excel.Click += delegate { Oeffnen(CsvDatei); };
@@ -404,7 +404,7 @@ namespace ModellStarter
         {
             DataGridView t = new DataGridView();
             t.Dock = DockStyle.Fill;
-            t.BackgroundColor = Design.Weiss;
+            t.BackgroundColor = Design.Flaeche;
             t.BorderStyle = BorderStyle.None;
             t.GridColor = Design.Linie;
             t.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
@@ -427,7 +427,7 @@ namespace ModellStarter
             t.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.True;
             t.DefaultCellStyle.Font = Design.Schrift(14);
             t.DefaultCellStyle.ForeColor = Design.Tinte;
-            t.DefaultCellStyle.BackColor = Design.Weiss;
+            t.DefaultCellStyle.BackColor = Design.Flaeche;
             t.DefaultCellStyle.SelectionBackColor = Design.AkzentHell;
             t.DefaultCellStyle.SelectionForeColor = Design.Tinte;
             t.DefaultCellStyle.Padding = new Padding(S(6), 0, S(6), 0);

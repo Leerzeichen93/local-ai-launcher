@@ -218,7 +218,7 @@ namespace ModellStarter
                 f.MinimizeBox = f.MaximizeBox = false;
                 f.ShowInTaskbar = besitzer == null;
                 f.StartPosition = besitzer != null ? FormStartPosition.CenterParent : FormStartPosition.CenterScreen;
-                f.BackColor = Design.Weiss;
+                f.BackColor = Design.Flaeche;
                 f.AutoSize = true;
                 f.AutoSizeMode = AutoSizeMode.GrowAndShrink;
                 f.Padding = new Padding(Design.S(20));
@@ -229,7 +229,7 @@ namespace ModellStarter
                 t.ColumnCount = 2;
                 t.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
                 t.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-                t.BackColor = Design.Weiss;
+                t.BackColor = Design.Flaeche;
                 Icon ic = Symbol(symbol);
                 if (ic != null)
                 {
@@ -252,7 +252,7 @@ namespace ModellStarter
                 r.AutoSize = true;
                 r.FlowDirection = FlowDirection.RightToLeft;
                 r.Dock = DockStyle.Fill;
-                r.BackColor = Design.Weiss;
+                r.BackColor = Design.Flaeche;
                 r.Margin = new Padding(0);
                 List<KeyValuePair<string, DialogResult>> k = Knoepfe(knoepfe);
                 Knopf erster = null;

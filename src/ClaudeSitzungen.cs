@@ -193,7 +193,7 @@ namespace ModellStarter
             FlowLayoutPanel r = new FlowLayoutPanel();
             r.AutoSize = true;
             r.WrapContents = true;
-            r.BackColor = Design.Weiss;
+            r.BackColor = Design.Flaeche;
             r.Margin = new Padding(0, 0, 0, S(10));
             Knopf letzte = new Knopf("Letzte im Projekt fortsetzen", KnopfArt.Primaer);
             letzte.Margin = new Padding(0, 0, S(8), 0);
@@ -224,7 +224,7 @@ namespace ModellStarter
             liste.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             liste.AutoSize = true;
             liste.Dock = DockStyle.Top;
-            liste.BackColor = Design.Weiss;
+            liste.BackColor = Design.Flaeche;
             Inhalt.Controls.Add(liste);
             hinweis = Design.Text("", 13, Design.Gedaempft, false);
             hinweis.Margin = new Padding(0, S(6), 0, 0);
@@ -281,7 +281,7 @@ namespace ModellStarter
             z.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             z.AutoSize = true;
             z.Dock = DockStyle.Top;
-            z.BackColor = Design.Weiss;
+            z.BackColor = Design.Flaeche;
             z.Margin = new Padding(0, S(4), 0, S(10));
             Label t = Design.Text(ClaudeSitzungen.Kurz(s.Titel, 70), 14, Design.Tinte, true);
             EineZeile(t, 24);
@@ -337,7 +337,7 @@ namespace ModellStarter
                 f.FormBorderStyle = FormBorderStyle.FixedDialog;
                 f.MinimizeBox = f.MaximizeBox = false;
                 f.StartPosition = FormStartPosition.CenterParent;
-                f.BackColor = Design.Weiss;
+                f.BackColor = Design.Flaeche;
                 f.Font = Design.Schrift(14);
                 f.ClientSize = new Size(Design.S(520), Design.S(170));
                 Label l = Design.Text(frage, 14, Design.Tinte, false);

@@ -76,7 +76,7 @@ namespace ModellStarter
             z.AutoSize = true;
             z.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             z.Dock = DockStyle.Top;
-            z.BackColor = Design.Weiss;
+            z.BackColor = Design.Flaeche;
             z.Margin = new Padding(0, 0, 0, Design.S(10));
 
             FlowLayoutPanel links = new FlowLayoutPanel();
@@ -92,7 +92,7 @@ namespace ModellStarter
                 FlowLayoutPanel kopf = new FlowLayoutPanel();
                 kopf.WrapContents = false;
                 kopf.AutoSize = true;
-                kopf.BackColor = Design.Weiss;
+                kopf.BackColor = Design.Flaeche;
                 kopf.Margin = new Padding(0);
                 b.Margin = new Padding(0);
                 b.MaximumSize = new Size(Design.S(210), 0);
@@ -230,7 +230,7 @@ namespace ModellStarter
             vorlageHinweis = new FlowLayoutPanel();
             ((FlowLayoutPanel)vorlageHinweis).WrapContents = false;
             vorlageHinweis.AutoSize = true;
-            vorlageHinweis.BackColor = Design.Weiss;
+            vorlageHinweis.BackColor = Design.Flaeche;
             vorlageHinweis.Margin = new Padding(Design.S(250), 0, 0, Design.S(10));
             Label warn = Design.Text("●", 14, Design.Warnung, false);
             warn.Margin = new Padding(0, Design.S(10), Design.S(6), 0);

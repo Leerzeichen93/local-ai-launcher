@@ -221,7 +221,7 @@ namespace ModellStarter
             FlowLayoutPanel lk = new FlowLayoutPanel();
             lk.AutoSize = true;
             lk.WrapContents = true;
-            lk.BackColor = Design.Weiss;
+            lk.BackColor = Design.Flaeche;
             lk.Margin = new Padding(0, S(10), 0, 0);
             Knopf umbenennen = new Knopf("Umbenennen", KnopfArt.Sekundaer);
             umbenennen.Margin = new Padding(0, 0, S(8), 0);
@@ -254,7 +254,7 @@ namespace ModellStarter
             verlauf.ReadOnly = true;
             Kopiermenue.Fuer(verlauf);
             verlauf.BorderStyle = BorderStyle.None;
-            verlauf.BackColor = Design.Weiss;
+            verlauf.BackColor = Design.Flaeche;
             verlauf.Font = Design.Schrift(15);
             verlauf.DetectUrls = true;
             verlauf.LinkClicked += delegate(object o, LinkClickedEventArgs e) { try { Plattform.Oeffnen(e.LinkText); } catch { } };
@@ -278,7 +278,7 @@ namespace ModellStarter
             unten.RowCount = 2;
             unten.AutoSize = true;
             unten.Dock = DockStyle.Fill;
-            unten.BackColor = Design.Weiss;
+            unten.BackColor = Design.Flaeche;
             unten.Margin = new Padding(0, S(12), 0, 0);
             eingabe = new TextBox();
             eingabe.Multiline = true;
@@ -297,7 +297,7 @@ namespace ModellStarter
             FlowLayoutPanel kn = new FlowLayoutPanel();
             kn.FlowDirection = FlowDirection.TopDown;
             kn.AutoSize = true;
-            kn.BackColor = Design.Weiss;
+            kn.BackColor = Design.Flaeche;
             kn.Margin = new Padding(0);
             senden = new Knopf("Senden", KnopfArt.Primaer);
             senden.Margin = new Padding(0, 0, 0, S(8));
@@ -372,7 +372,7 @@ namespace ModellStarter
             if (e.Index < 0) return;
             Chat c = (Chat)liste.Items[e.Index];
             bool gewaehlt = (e.State & DrawItemState.Selected) != 0;
-            using (SolidBrush b = new SolidBrush(gewaehlt ? Design.AkzentHell : Design.Weiss)) e.Graphics.FillRectangle(b, e.Bounds);
+            using (SolidBrush b = new SolidBrush(gewaehlt ? Design.AkzentHell : Design.Flaeche)) e.Graphics.FillRectangle(b, e.Bounds);
             Rectangle t = new Rectangle(e.Bounds.X + S(10), e.Bounds.Y + S(6), e.Bounds.Width - S(16), S(22));
             using (Font f = Design.SchriftHalbfett(14))
                 TextRenderer.DrawText(e.Graphics, c.Titel, f, t, Design.Tinte, TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.Left);

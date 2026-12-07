@@ -227,7 +227,7 @@ namespace ModellStarter
             e = StrataEinstellungen.Laden(k);
             ColumnCount = 1;
             ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            BackColor = Design.Weiss;
+            BackColor = Design.Flaeche;
             AutoScroll = true;
             Padding = new Padding(0, 0, S(6), 0);
 
@@ -267,7 +267,7 @@ namespace ModellStarter
             FlowLayoutPanel r = new FlowLayoutPanel();
             r.AutoSize = true;
             r.WrapContents = true;
-            r.BackColor = Design.Weiss;
+            r.BackColor = Design.Flaeche;
             r.Margin = new Padding(0, S(12), 0, 0);
             installieren = new Knopf("Strata installieren", KnopfArt.Sekundaer);
             installieren.Margin = new Padding(0, 0, S(8), S(8));

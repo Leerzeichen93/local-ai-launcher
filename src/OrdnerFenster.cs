@@ -35,7 +35,7 @@ namespace ModellStarter
             konfig = k;
             Text = "Ordner und Programme";
             Font = Design.Schrift(14);
-            BackColor = Design.Weiss;
+            BackColor = Design.Flaeche;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
@@ -48,7 +48,7 @@ namespace ModellStarter
             t.AutoSize = true;
             t.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             t.Padding = new Padding(S(28), S(24), S(28), S(20));
-            t.BackColor = Design.Weiss;
+            t.BackColor = Design.Flaeche;
 
             t.Controls.Add(Design.Text("Ordner und Programme", 22, Design.Tinte, true));
             Label erkl = Design.Text("Der Starter sucht alles selbst, ausgehend von seinem Ordner " + k.ProgrammOrdner
@@ -73,7 +73,7 @@ namespace ModellStarter
 
             FlowLayoutPanel knoepfe = new FlowLayoutPanel();
             knoepfe.AutoSize = true;
-            knoepfe.BackColor = Design.Weiss;
+            knoepfe.BackColor = Design.Flaeche;
             knoepfe.Margin = new Padding(0, S(16), 0, 0);
             Knopf speichern = new Knopf("Speichern", KnopfArt.Primaer);
             speichern.Click += delegate { Speichern(); };
@@ -108,7 +108,7 @@ namespace ModellStarter
             r.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             r.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             r.AutoSize = true;
-            r.BackColor = Design.Weiss;
+            r.BackColor = Design.Flaeche;
             r.Margin = new Padding(0, S(6), 0, S(2));
 
             Label n = Design.Text(name, 14, Design.Tinte, true);

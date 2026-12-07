@@ -23,6 +23,7 @@ namespace ModellStarter
         public Panel Behaelter;   // eigenes Unterfenster je Sitzung (mit gemischter DPI-Einstellung erzeugt)
         public int AlterStil;
         public string Titel = "";
+        public string Ordner = "";   // Projektordner der Sitzung
         public Knopf Knopf;
     }
 
@@ -52,7 +53,8 @@ namespace ModellStarter
                   WS_MINIMIZEBOX = 0x00020000, WS_MAXIMIZEBOX = 0x00010000, WS_CHILD = 0x40000000, WS_POPUP = unchecked((int)0x80000000);
 
         readonly List<TerminalSitzung> sitzungen = new List<TerminalSitzung>();
-        readonly FlowLayoutPanel leiste;
+        readonly FlowLayoutPanel leiste, projektLeiste;
+        readonly Knopf neueSitzung;
         readonly Panel wirt;
         readonly Label leer;
         readonly Knopf herausloesen, beenden;
@@ -65,14 +67,31 @@ namespace ModellStarter
         public int Anzahl { get { return sitzungen.Count; } }
         public event Action Geaendert;
 
+        // Projekte (kommen von der Karte „Projekt“ im Reiter „Claude Code“)
+        public Func<string> Projekt;
+        public Func<List<string>> Projekte;
+        public Action<string> ProjektWaehlen;
+        public Action NeuesProjekt;
+        public Action NeueSitzung;
+
         public TerminalSeite()
         {
             BackColor = Design.Hintergrund;
             Karte k = new Karte();
             k.Dock = DockStyle.Fill;
             k.Inhalt.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            k.Inhalt.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             k.Inhalt.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             Controls.Add(k);
+
+            // oberste Zeile: aktuelles Projekt, die anderen Projekte, „+“ für ein neues
+            projektLeiste = new FlowLayoutPanel();
+            projektLeiste.AutoSize = true;
+            projektLeiste.WrapContents = true;
+            projektLeiste.Dock = DockStyle.Top;
+            projektLeiste.BackColor = Design.Flaeche;
+            projektLeiste.Margin = new Padding(0, 0, 0, S(10));
+            k.Inhalt.Controls.Add(projektLeiste, 0, 0);
 
             TableLayoutPanel kopf = new TableLayoutPanel();
             kopf.ColumnCount = 3;
@@ -81,12 +100,12 @@ namespace ModellStarter
             kopf.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             kopf.AutoSize = true;
             kopf.Dock = DockStyle.Top;
-            kopf.BackColor = Design.Weiss;
+            kopf.BackColor = Design.Flaeche;
             kopf.Margin = new Padding(0, 0, 0, S(10));
             leiste = new FlowLayoutPanel();
             leiste.AutoSize = true;
             leiste.WrapContents = true;
-            leiste.BackColor = Design.Weiss;
+            leiste.BackColor = Design.Flaeche;
             leiste.Margin = new Padding(0);
             kopf.Controls.Add(leiste, 0, 0);
             herausloesen = new Knopf("In eigenem Fenster", KnopfArt.Sekundaer);
@@ -102,7 +121,7 @@ namespace ModellStarter
                     "Terminal", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) Beenden(aktiv);
             };
             kopf.Controls.Add(beenden, 2, 0);
-            k.Inhalt.Controls.Add(kopf, 0, 0);
+            k.Inhalt.Controls.Add(kopf, 0, 1);
 
             wirt = new Panel();
             wirt.Dock = DockStyle.Fill;
@@ -119,7 +138,12 @@ namespace ModellStarter
             leer.Location = new Point(S(24), S(24));
             leer.BackColor = Design.NavyGedrueckt;
             wirt.Controls.Add(leer);
-            k.Inhalt.Controls.Add(wirt, 0, 1);
+            neueSitzung = new Knopf("Neue Sitzung starten", KnopfArt.Akzent);
+            neueSitzung.Location = new Point(S(24), S(120));
+            neueSitzung.Visible = !Plattform.IstLinux;
+            neueSitzung.Click += delegate { if (NeueSitzung != null) NeueSitzung(); };
+            wirt.Controls.Add(neueSitzung);
+            k.Inhalt.Controls.Add(wirt, 0, 2);
 
             waechter = new System.Windows.Forms.Timer();
             waechter.Interval = 1000;
@@ -130,7 +154,7 @@ namespace ModellStarter
         }
 
         // Nimmt eine gerade gestartete Konsole auf (sucht ihr Fenster im Hintergrund)
-        public void Aufnehmen(Process p, string titel, Action<string> fehlschlag)
+        public void Aufnehmen(Process p, string titel, string ordner, Action<string> fehlschlag)
         {
             if (p == null) return;
             Thread t = new Thread(delegate()
@@ -148,10 +172,13 @@ namespace ModellStarter
                 {
                     BeginInvoke(new Action(delegate
                     {
+                        // Sitzung gehört zu einem anderen Projekt (z. B. frühere Sitzung weitergeführt): dorthin wechseln
+                        if (h != IntPtr.Zero && !string.IsNullOrEmpty(ordner) && !PfadGleich(ordner, AktuellesProjekt) && ProjektWaehlen != null)
+                            ProjektWaehlen(ordner);
                         string grund = h == IntPtr.Zero
                             ? (klasse == "PseudoConsoleWindow" || Konsolenwahl.WindowsTerminalOffen() ? "Windows Terminal hat die Sitzung übernommen" : "Konsolenfenster nicht gefunden")
                               + "; " + diagnose
-                            : Einbetten(p, h, titel);
+                            : Einbetten(p, h, titel, ordner);
                         if (grund != null && fehlschlag != null)
                             fehlschlag("Claude Code läuft in einem eigenen Fenster (Einbetten hat nicht geklappt: " + grund + ").");
                     }));
@@ -183,9 +210,10 @@ namespace ModellStarter
         }
 
         // Liefert null bei Erfolg, sonst den Grund
-        string Einbetten(Process p, IntPtr h, string titel)
+        string Einbetten(Process p, IntPtr h, string titel, string ordner)
         {
             TerminalSitzung s = new TerminalSitzung();
+            s.Ordner = ordner ?? "";
             s.Prozess = p;
             s.Fenster = h;
             s.Titel = titel;
@@ -248,7 +276,9 @@ namespace ModellStarter
 
         void Anordnen()
         {
-            leer.Visible = sitzungen.Count == 0;
+            leer.Visible = aktiv == null;
+            neueSitzung.Visible = aktiv == null && !Plattform.IstLinux;
+            if (aktiv == null) LeerText();
             if (aktiv == null || !IsWindow(aktiv.Fenster)) return;
             if (aktiv.Behaelter != null)
             {
@@ -278,15 +308,16 @@ namespace ModellStarter
         {
             leiste.SuspendLayout();
             leiste.Controls.Clear();
-            if (sitzungen.Count == 0)
+            List<TerminalSitzung> hier = ImProjekt();
+            if (hier.Count == 0)
             {
-                Label l = Design.Text("Keine laufende Sitzung", 14, Design.Gedaempft, false);
+                Label l = Design.Text("Keine laufende Sitzung in diesem Projekt", 14, Design.Gedaempft, false);
                 l.Margin = new Padding(0, S(12), 0, 0);
                 leiste.Controls.Add(l);
             }
-            for (int i = 0; i < sitzungen.Count; i++)
+            for (int i = 0; i < hier.Count; i++)
             {
-                TerminalSitzung s = sitzungen[i];
+                TerminalSitzung s = hier[i];
                 Knopf k = new Knopf(ClaudeSitzungen.Kurz(s.Titel, 28), s == aktiv ? KnopfArt.Primaer : KnopfArt.Sekundaer);
                 k.Margin = new Padding(0, 0, S(8), S(4));
                 k.Click += delegate { Zeigen(s); };
@@ -295,6 +326,115 @@ namespace ModellStarter
             }
             leiste.ResumeLayout();
             herausloesen.Enabled = beenden.Enabled = aktiv != null;
+            ProjekteZeigen();
+        }
+
+        // ---------------------------------------------------------------- Projekte
+
+        string AktuellesProjekt { get { return Projekt != null ? (Projekt() ?? "") : ""; } }
+
+        static bool PfadGleich(string a, string b)
+        {
+            return string.Equals((a ?? "").TrimEnd('\\', '/'), (b ?? "").TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
+        }
+
+        static string Name(string p)
+        {
+            string n = System.IO.Path.GetFileName((p ?? "").TrimEnd('\\', '/'));
+            return string.IsNullOrEmpty(n) ? (p ?? "") : n;
+        }
+
+        // laufende Sitzungen des gewählten Projekts (ohne Projekt: alle)
+        List<TerminalSitzung> ImProjekt()
+        {
+            string pr = AktuellesProjekt;
+            if (pr.Length == 0) return new List<TerminalSitzung>(sitzungen);
+            return sitzungen.FindAll(delegate(TerminalSitzung s) { return s.Ordner.Length == 0 || PfadGleich(s.Ordner, pr); });
+        }
+
+        int LaufendIn(string projekt)
+        {
+            int n = 0;
+            foreach (TerminalSitzung s in sitzungen) if (PfadGleich(s.Ordner, projekt)) n++;
+            return n;
+        }
+
+        void LeerText()
+        {
+            if (Plattform.IstLinux) return;
+            string pr = AktuellesProjekt;
+            leer.Text = (pr.Length > 0 ? "Im Projekt „" + Name(pr) + "“ läuft gerade keine Sitzung. " : "")
+                + "Starte hier eine neue oder führe im Reiter „Claude Code“ eine frühere weiter. "
+                + "Oben wechselst du das Projekt, mit „+“ legst du ein neues an.";
+        }
+
+        // anderes Projekt gewählt: dessen Sitzungen zeigen
+        public void ProjektGewechselt()
+        {
+            List<TerminalSitzung> hier = ImProjekt();
+            if (aktiv != null && !hier.Contains(aktiv)) aktiv = null;
+            if (aktiv == null && hier.Count > 0) aktiv = hier[hier.Count - 1];
+            if (aktiv != null) { Zeigen(aktiv); return; }
+            foreach (TerminalSitzung x in sitzungen)
+            {
+                ShowWindow(x.Fenster, 0);
+                if (x.Behaelter != null) x.Behaelter.Visible = false;
+            }
+            KnoepfeZeigen();
+            Anordnen();
+        }
+
+        public void ProjekteZeigen()
+        {
+            if (projektLeiste == null) return;
+            projektLeiste.SuspendLayout();
+            foreach (Control c in projektLeiste.Controls) c.Dispose();
+            projektLeiste.Controls.Clear();
+            Label l = Design.Text("Projekt", 14, Design.Gedaempft, false);
+            l.Margin = new Padding(0, S(12), S(10), 0);
+            projektLeiste.Controls.Add(l);
+
+            string pr = AktuellesProjekt;
+            List<string> alle = Projekte != null ? Projekte() : new List<string>();
+            List<string> reihe = new List<string>();
+            if (pr.Length > 0) reihe.Add(pr);
+            foreach (string x in alle) if (!PfadGleich(x, pr)) reihe.Add(x);
+
+            const int sichtbar = 7;   // danach „Weitere …“
+            for (int i = 0; i < reihe.Count && i < sichtbar; i++)
+            {
+                string pfad = reihe[i];
+                int n = LaufendIn(pfad);
+                Knopf k = new Knopf(ClaudeSitzungen.Kurz(Name(pfad), 24) + (n > 0 ? "  · " + n : ""), i == 0 && pr.Length > 0 ? KnopfArt.Primaer : KnopfArt.Sekundaer);
+                k.Margin = new Padding(0, 0, S(8), S(4));
+                new ToolTip().SetToolTip(k, pfad + (n > 0 ? "\n" + n + (n == 1 ? " laufende Sitzung" : " laufende Sitzungen") : ""));
+                k.Click += delegate { if (ProjektWaehlen != null && !PfadGleich(pfad, AktuellesProjekt)) ProjektWaehlen(pfad); };
+                projektLeiste.Controls.Add(k);
+            }
+            if (reihe.Count > sichtbar)
+            {
+                Knopf weitere = new Knopf("Weitere (" + (reihe.Count - sichtbar) + ") …", KnopfArt.Sekundaer);
+                weitere.Margin = new Padding(0, 0, S(8), S(4));
+                ContextMenuStrip m = new ContextMenuStrip();
+                m.Font = Design.Schrift(14);
+                for (int i = sichtbar; i < reihe.Count; i++)
+                {
+                    string pfad = reihe[i];
+                    ToolStripMenuItem e = new ToolStripMenuItem(Name(pfad));
+                    e.ToolTipText = pfad;
+                    e.Click += delegate { if (ProjektWaehlen != null) ProjektWaehlen(pfad); };
+                    m.Items.Add(e);
+                }
+                weitere.Click += delegate { m.Show(weitere, new Point(0, weitere.Height)); };
+                projektLeiste.Controls.Add(weitere);
+            }
+            Knopf plus = new Knopf("+", KnopfArt.Sekundaer);
+            plus.Margin = new Padding(0, 0, 0, S(4));
+            plus.Width = Math.Max(plus.Width, S(44));
+            new ToolTip().SetToolTip(plus, "Neues Projekt anlegen");
+            plus.Click += delegate { if (NeuesProjekt != null) NeuesProjekt(); };
+            projektLeiste.Controls.Add(plus);
+            projektLeiste.ResumeLayout();
         }
 
         void Pruefen()
@@ -307,7 +447,8 @@ namespace ModellStarter
                 if (ende) { sitzungen.Remove(s); BehaelterWeg(s); if (aktiv == s) aktiv = null; weg = true; }
             }
             if (!weg) return;
-            if (aktiv == null && sitzungen.Count > 0) Zeigen(sitzungen[sitzungen.Count - 1]);
+            List<TerminalSitzung> hier = ImProjekt();
+            if (aktiv == null && hier.Count > 0) Zeigen(hier[hier.Count - 1]);
             else { KnoepfeZeigen(); Anordnen(); }
             if (Geaendert != null) Geaendert();
         }
@@ -324,7 +465,8 @@ namespace ModellStarter
             catch { }
             sitzungen.Remove(s);
             BehaelterWeg(s);
-            aktiv = sitzungen.Count > 0 ? sitzungen[sitzungen.Count - 1] : null;
+            List<TerminalSitzung> hier = ImProjekt();
+            aktiv = hier.Count > 0 ? hier[hier.Count - 1] : null;
             if (aktiv != null) Zeigen(aktiv); else { KnoepfeZeigen(); Anordnen(); }
             if (Geaendert != null) Geaendert();
         }

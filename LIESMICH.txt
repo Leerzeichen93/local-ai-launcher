@@ -1,5 +1,19 @@
-Modell-Starter (Version 1.8)
+Modell-Starter (Version 1.9)
 =======================================
+
+Neu in 1.9: Projekte im Reiter Terminal, Dunkler Modus
+
+- Reiter "Terminal": Oben steht das aktuelle Projekt, daneben deine
+  anderen Projekte zum schnellen Wechseln (die Zahl zeigt, wie viele
+  Sitzungen dort laufen). "+" legt ein neues Projekt an. Ab sieben
+  Projekten kommen die übrigen unter "Weitere …".
+- Darunter stehen nur die laufenden Sitzungen des gewählten Projekts.
+  Läuft dort keine, startet "Neue Sitzung starten" eine.
+- Wird eine frühere Sitzung aus einem anderen Projekt weitergeführt,
+  wechselt der Starter dorthin.
+- Dunkler Modus: Knopf "Dunkler Modus" unten neben "Kopieren".
+  Schaltet sofort um (auch Chat, Log, Tabellen, Fenster und Titelleiste)
+  und merkt sich die Wahl für den nächsten Start (zustand.ini, design=).
 
 Neu in 1.8: Projekte wählen und wechseln
 

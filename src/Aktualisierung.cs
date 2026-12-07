@@ -616,7 +616,7 @@ namespace ModellStarter
             this.serverStoppen = serverStoppen;
             Text = "Aktualisieren";
             Font = Design.Schrift(14);
-            BackColor = Design.Weiss;
+            BackColor = Design.Flaeche;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
@@ -629,7 +629,7 @@ namespace ModellStarter
             t.AutoSize = true;
             t.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             t.Padding = new Padding(S(28), S(24), S(28), S(20));
-            t.BackColor = Design.Weiss;
+            t.BackColor = Design.Flaeche;
 
             t.Controls.Add(Design.Text("llama.cpp, Claude Code und Modell-Starter aktualisieren", 22, Design.Tinte, true));
             Label erkl = Design.Text("Der Starter fragt bei GitHub und Anthropic nach der neuesten Version. llama.cpp und Claude Code werden in den gewählten Ordner installiert, "
@@ -718,7 +718,7 @@ namespace ModellStarter
             m.SetColumnSpan(mh, 3);
             FlowLayoutPanel mk = new FlowLayoutPanel();
             mk.AutoSize = true;
-            mk.BackColor = Design.Weiss;
+            mk.BackColor = Design.Flaeche;
             mk.Margin = new Padding(0, S(12), 0, S(4));
             githubKnopf = new Knopf("Von GitHub installieren", KnopfArt.Sekundaer);
             githubKnopf.Margin = new Padding(0, 0, S(8), 0);
@@ -742,7 +742,7 @@ namespace ModellStarter
 
             FlowLayoutPanel knoepfe = new FlowLayoutPanel();
             knoepfe.AutoSize = true;
-            knoepfe.BackColor = Design.Weiss;
+            knoepfe.BackColor = Design.Flaeche;
             knoepfe.Margin = new Padding(0, S(14), 0, 0);
             suchen = new Knopf("Erneut suchen", KnopfArt.Sekundaer);
             suchen.Click += delegate { Suchen(); };
@@ -786,7 +786,7 @@ namespace ModellStarter
         Control Abschnitt(string titel)
         {
             Panel p = new Panel();
-            p.BackColor = Design.Weiss;
+            p.BackColor = Design.Flaeche;
             p.Size = new Size(S(840), S(44));
             p.Margin = new Padding(0, S(14), 0, S(2));
             Panel linie = new Panel();
@@ -808,7 +808,7 @@ namespace ModellStarter
             r.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             r.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             r.AutoSize = true;
-            r.BackColor = Design.Weiss;
+            r.BackColor = Design.Flaeche;
             r.Margin = new Padding(0);
             return r;
         }

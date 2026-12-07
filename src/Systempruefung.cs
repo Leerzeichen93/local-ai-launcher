@@ -172,7 +172,7 @@ namespace ModellStarter
             speicher = m;
             Text = "Systemprüfung";
             Font = Design.Schrift(14);
-            BackColor = Design.Weiss;
+            BackColor = Design.Flaeche;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
@@ -185,7 +185,7 @@ namespace ModellStarter
             t.AutoSize = true;
             t.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             t.Padding = new Padding(S(28), S(24), S(28), S(20));
-            t.BackColor = Design.Weiss;
+            t.BackColor = Design.Flaeche;
 
             t.Controls.Add(Design.Text(ersterStart ? "Willkommen – kurz einrichten" : "Systemprüfung", 22, Design.Tinte, true));
             Label erkl = Design.Text("Wähle deine Grafikkarte. Der Starter prüft dann, ob llama.cpp, Modelle und Werkzeuge dazu passen.",
@@ -197,7 +197,7 @@ namespace ModellStarter
             FlowLayoutPanel reihe = new FlowLayoutPanel();
             reihe.AutoSize = true;
             reihe.WrapContents = false;
-            reihe.BackColor = Design.Weiss;
+            reihe.BackColor = Design.Flaeche;
             Label kName = Design.Text("Grafikkarte", 14, Design.Tinte, true);
             kName.Margin = new Padding(0, S(12), S(12), 0);
             reihe.Controls.Add(kName);
@@ -231,7 +231,7 @@ namespace ModellStarter
             ergebnisse.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, S(34)));
             ergebnisse.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, S(730)));
             ergebnisse.AutoSize = true;
-            ergebnisse.BackColor = Design.Weiss;
+            ergebnisse.BackColor = Design.Flaeche;
             ergebnisse.Margin = new Padding(0);
             t.Controls.Add(ergebnisse);
 
@@ -242,7 +242,7 @@ namespace ModellStarter
 
             FlowLayoutPanel knoepfe = new FlowLayoutPanel();
             knoepfe.AutoSize = true;
-            knoepfe.BackColor = Design.Weiss;
+            knoepfe.BackColor = Design.Flaeche;
             knoepfe.Margin = new Padding(0, S(16), 0, 0);
             Knopf speichern = new Knopf("Speichern und schließen", KnopfArt.Primaer);
             speichern.Click += delegate { Speichern(); };
@@ -317,7 +317,7 @@ namespace ModellStarter
                 f.FlowDirection = FlowDirection.TopDown;
                 f.AutoSize = true;
                 f.WrapContents = false;
-                f.BackColor = Design.Weiss;
+                f.BackColor = Design.Flaeche;
                 f.Margin = new Padding(0, S(8), 0, S(2));
                 f.Controls.Add(Design.Text(p.Titel, 14, Design.Tinte, true));
                 Label d = Design.Text(p.Text, 13, Design.Gedaempft, false);

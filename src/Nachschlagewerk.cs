@@ -59,7 +59,7 @@ namespace ModellStarter
             z.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             z.AutoSize = true;
             z.Dock = DockStyle.Top;
-            z.BackColor = Design.Weiss;
+            z.BackColor = Design.Flaeche;
             z.Margin = new Padding(0, 0, 0, S(10));
             Label zt = Design.Text("Nachschlagen für Claude Code", 14, Design.Tinte, true);
             z.Controls.Add(zt, 0, 0);
@@ -82,7 +82,7 @@ namespace ModellStarter
             oz.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             oz.AutoSize = true;
             oz.Dock = DockStyle.Top;
-            oz.BackColor = Design.Weiss;
+            oz.BackColor = Design.Flaeche;
             oz.Margin = new Padding(0, S(4), 0, S(8));
             nOrdner = Einzeilig();
             nOrdner.Margin = new Padding(0, S(8), S(8), 0);
@@ -113,7 +113,7 @@ namespace ModellStarter
             az.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             az.AutoSize = true;
             az.Dock = DockStyle.Top;
-            az.BackColor = Design.Weiss;
+            az.BackColor = Design.Flaeche;
             az.Margin = new Padding(0, S(4), 0, S(8));
             nAusListe = new ListBox();
             nAusListe.Font = Design.Schrift(13);
@@ -130,7 +130,7 @@ namespace ModellStarter
             ak.FlowDirection = FlowDirection.TopDown;
             ak.AutoSize = true;
             ak.WrapContents = false;
-            ak.BackColor = Design.Weiss;
+            ak.BackColor = Design.Flaeche;
             ak.Margin = new Padding(0);
             nAusHinzu = new Knopf("Unterordner …", KnopfArt.Sekundaer);
             nAusHinzu.Margin = new Padding(0, 0, 0, S(6));
@@ -248,7 +248,7 @@ namespace ModellStarter
             sz.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             sz.AutoSize = true;
             sz.Dock = DockStyle.Top;
-            sz.BackColor = Design.Weiss;
+            sz.BackColor = Design.Flaeche;
             nFrage = Einzeilig();
             nFrage.Margin = new Padding(0, S(8), S(8), 0);
             nFrage.KeyDown += delegate(object o, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; Probesuche(); } };
@@ -997,7 +997,7 @@ namespace ModellStarter
         {
             Graphics g = e.Graphics;
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            g.Clear(Parent != null ? Parent.BackColor : Design.Weiss);
+            g.Clear(Parent != null ? Parent.BackColor : Design.Flaeche);
             int h = Height;
             Rectangle bahn = new Rectangle(0, 0, Width - 1, h - 1);
             using (System.Drawing.Drawing2D.GraphicsPath p = Design.RundRechteck(bahn, h / 2))

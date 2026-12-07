@@ -43,7 +43,7 @@ namespace ModellStarter
         {
             for (Control c = Parent; c != null; c = c.Parent)
                 if (c.BackColor.A == 255) return c.BackColor;
-            return Design.Weiss;
+            return Design.Flaeche;
         }
 
         protected override void OnPaintBackground(PaintEventArgs e) { }
@@ -67,11 +67,19 @@ namespace ModellStarter
             switch (Art)
             {
                 case KnopfArt.Primaer:
+                    if (Design.Dunkel && hinter != Design.Navy)
+                    {
+                        // im Dunkel-Modus verschwände Navy auf den dunklen Karten: Akzent mit Navy-Schrift
+                        fuellung = gedrueckt ? Farbschema.AkzentDruck : ueber ? Farbschema.AkzentHover : Design.Akzent;
+                        schrift = Design.Navy; rand = fuellung;
+                        break;
+                    }
                     fuellung = gedrueckt ? Design.NavyGedrueckt : ueber ? Design.NavyHover : Design.Navy;
                     schrift = Design.Weiss; rand = fuellung;
                     break;
                 case KnopfArt.Akzent:
-                    fuellung = gedrueckt ? Design.AkzentText : ueber ? Design.AkzentLinie : Design.Akzent;
+                    fuellung = Design.Dunkel ? (gedrueckt ? Farbschema.AkzentDruck : ueber ? Farbschema.AkzentHover : Design.Akzent)
+                        : (gedrueckt ? Design.AkzentText : ueber ? Design.AkzentLinie : Design.Akzent);
                     schrift = Design.Navy; rand = fuellung;
                     break;
                 case KnopfArt.AufNavy:
@@ -79,7 +87,7 @@ namespace ModellStarter
                     schrift = Design.Weiss; rand = Color.FromArgb(150, 255, 255, 255);
                     break;
                 default:
-                    fuellung = gedrueckt ? Design.Linie : ueber ? Design.AkzentHell : Design.Weiss;
+                    fuellung = gedrueckt ? Design.Linie : ueber ? Design.AkzentHell : Design.Flaeche;
                     schrift = Design.Tinte; rand = Design.Linie2;
                     break;
             }
@@ -156,7 +164,7 @@ namespace ModellStarter
             Margin = new Padding(0, 0, 0, Design.S(16));
 
             Inhalt.Dock = DockStyle.Fill;
-            Inhalt.BackColor = Design.Weiss;
+            Inhalt.BackColor = Design.Flaeche;
             Inhalt.ColumnCount = 1;
             Inhalt.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             Controls.Add(Inhalt);
@@ -188,7 +196,7 @@ namespace ModellStarter
             Rectangle r = new Rectangle(s, s, Width - 2 * s - 1, Height - 2 * s - 2);
             using (GraphicsPath p = Design.RundRechteck(r, rad))
             {
-                using (SolidBrush b = new SolidBrush(Design.Weiss)) g.FillPath(b, p);
+                using (SolidBrush b = new SolidBrush(Design.Flaeche)) g.FillPath(b, p);
                 using (Pen pen = new Pen(Design.Linie, 1)) g.DrawPath(pen, p);
             }
         }
@@ -236,7 +244,7 @@ namespace ModellStarter
         {
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.Clear(Parent != null ? Parent.BackColor : Design.Weiss);
+            g.Clear(Parent != null ? Parent.BackColor : Design.Flaeche);
 
             int h = Design.S(22), w = Design.S(40);
             int y = (Height - h) / 2;
@@ -316,7 +324,7 @@ namespace ModellStarter
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.Clear(Parent != null ? Parent.BackColor : Design.Weiss);
+            g.Clear(Parent != null ? Parent.BackColor : Design.Flaeche);
             for (int i = 0; i < namen.Length; i++)
             {
                 Color farbe = i == gewaehlt ? Design.Tinte : i == ueber ? Design.Tinte2 : Design.Gedaempft;
@@ -342,7 +350,7 @@ namespace ModellStarter
         {
             AutoSize = true;
             WrapContents = false;
-            BackColor = Design.Weiss;
+            BackColor = Design.Flaeche;
             Margin = new Padding(0, Design.S(2), 0, Design.S(2));
             faktor = (int)Math.Pow(10, nachkomma);
 
@@ -353,7 +361,7 @@ namespace ModellStarter
             regler.TickStyle = TickStyle.None;
             regler.AutoSize = false;
             regler.Size = new Size(Design.S(260), Design.S(32));
-            regler.BackColor = Design.Weiss;
+            regler.BackColor = Design.Flaeche;
             regler.Margin = new Padding(0);
 
             feld.Minimum = min;
@@ -422,7 +430,7 @@ namespace ModellStarter
         {
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.Clear(Parent != null ? Parent.BackColor : Design.Weiss);
+            g.Clear(Parent != null ? Parent.BackColor : Design.Flaeche);
             if (Design.AppSymbol != null)
             {
                 g.InterpolationMode = InterpolationMode.HighQualityBicubic;
