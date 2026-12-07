@@ -310,8 +310,18 @@ namespace ModellStarter
         {
             leer.Visible = aktiv == null;
             neueSitzung.Visible = aktiv == null && !Plattform.IstLinux;
-            letzteSitzung.Visible = aktiv == null && !Plattform.IstLinux && FruehereImProjekt();
-            letzteSitzung.Left = neueSitzung.Right + S(12);
+            // ein Projekt = eine durchgehende Unterhaltung: gibt es schon eine, steht „fortsetzen“ vorn und hervorgehoben
+            bool frueher = aktiv == null && !Plattform.IstLinux && FruehereImProjekt();
+            letzteSitzung.Visible = frueher;
+            KnopfArt neuArt = frueher ? KnopfArt.Sekundaer : KnopfArt.Akzent, letzteArt = KnopfArt.Akzent;
+            if (neueSitzung.Art != neuArt) { neueSitzung.Art = neuArt; neueSitzung.Invalidate(); }
+            if (letzteSitzung.Art != letzteArt) { letzteSitzung.Art = letzteArt; letzteSitzung.Invalidate(); }
+            if (frueher)
+            {
+                letzteSitzung.Left = S(24);
+                neueSitzung.Left = letzteSitzung.Right + S(12);
+            }
+            else neueSitzung.Left = S(24);
             if (aktiv == null) LeerText();
             if (aktiv == null || !IsWindow(aktiv.Fenster)) return;
             if (aktiv.Behaelter != null)
