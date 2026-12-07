@@ -1,5 +1,23 @@
-Modell-Starter (Version 1.9.4)
+Modell-Starter (Version 1.9.5)
 =======================================
+
+Neu in 1.9.5: Parallele Agenten, llama.cpp-Update, Regler nach Modell
+
+- Reiter "Claude Code": Auswahl "Parallele Agenten". Legt fest, wie viele
+  Unteragenten Claude Code gleichzeitig arbeiten lässt. "Automatisch"
+  nimmt so viele, wie der Server Plätze hat (-np); bei -np 1 also einen.
+  Gilt ab der nächsten Sitzung.
+- "Aktualisieren ...": Bei CUDA wurde zusätzlich eine Ubuntu-Datei
+  geladen. Jetzt nur noch die Windows-Dateien.
+- Neuere llama-server melden statt "b12345" eine Version wie "1.1.1-dev".
+  Der Starter fragt dann bei GitHub nach, wie viele Änderungen der
+  neueste Build weiter ist, und zeigt z. B. "b13046 vom 07.12.2026 ·
+  12 Änderungen neuer als installiert" oder "aktuell".
+- Reiter "Server": Die Regler für GPU-Schichten und MoE-Experten reichen
+  bis zur Schichtzahl des Modells (aus der GGUF-Datei gelesen) statt
+  fest bis 99. Ganz rechts heißt also immer "alle".
+- Dunkler Modus: Die leere Fläche unter der Modellliste und die
+  Auswahlfelder sind nicht mehr weiß.
 
 Neu in 1.9.4: Terminal nimmt Eingaben nach einem Fensterwechsel sofort an
 
