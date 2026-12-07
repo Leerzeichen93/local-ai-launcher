@@ -73,7 +73,9 @@ namespace ModellStarter
 
         readonly List<TerminalSitzung> sitzungen = new List<TerminalSitzung>();
         readonly FlowLayoutPanel leiste, projektLeiste;
-        readonly Knopf neueSitzung;
+        readonly Knopf neueSitzung, letzteSitzung;
+        string fruehereFuer;          // Projekt, für das hatFruehere gilt
+        bool hatFruehere;
         readonly Panel wirt;
         readonly Label leer;
         readonly Knopf herausloesen, beenden;
@@ -92,6 +94,8 @@ namespace ModellStarter
         public Action<string> ProjektWaehlen;
         public Action NeuesProjekt;
         public Action NeueSitzung;
+        public Action LetzteSitzung;              // claude --continue im aktuellen Projekt
+        public Func<string, bool> HatFruehere;    // gibt es im Projektordner schon Sitzungen?
 
         public TerminalSeite()
         {
@@ -162,6 +166,12 @@ namespace ModellStarter
             neueSitzung.Visible = !Plattform.IstLinux;
             neueSitzung.Click += delegate { if (NeueSitzung != null) NeueSitzung(); };
             wirt.Controls.Add(neueSitzung);
+            // nach einem Neustart oder Update: letzte Unterhaltung des Projekts mit ganzem Verlauf weiterführen
+            letzteSitzung = new Knopf("Letzte Sitzung fortsetzen", KnopfArt.Sekundaer);
+            letzteSitzung.Location = new Point(S(24) + neueSitzung.Width + S(12), S(120));
+            letzteSitzung.Visible = false;
+            letzteSitzung.Click += delegate { if (LetzteSitzung != null) LetzteSitzung(); };
+            wirt.Controls.Add(letzteSitzung);
             k.Inhalt.Controls.Add(wirt, 0, 2);
 
             waechter = new System.Windows.Forms.Timer();
@@ -299,6 +309,8 @@ namespace ModellStarter
         {
             leer.Visible = aktiv == null;
             neueSitzung.Visible = aktiv == null && !Plattform.IstLinux;
+            letzteSitzung.Visible = aktiv == null && !Plattform.IstLinux && FruehereImProjekt();
+            letzteSitzung.Left = neueSitzung.Right + S(12);
             if (aktiv == null) LeerText();
             if (aktiv == null || !IsWindow(aktiv.Fenster)) return;
             if (aktiv.Behaelter != null)
@@ -380,11 +392,24 @@ namespace ModellStarter
             return n;
         }
 
+        bool FruehereImProjekt()
+        {
+            string pr = AktuellesProjekt;
+            if (fruehereFuer == null || !PfadGleich(fruehereFuer, pr))
+            {
+                fruehereFuer = pr;
+                hatFruehere = false;
+                try { hatFruehere = pr.Length > 0 && HatFruehere != null && HatFruehere(pr); } catch { }
+            }
+            return hatFruehere;
+        }
+
         void LeerText()
         {
             if (Plattform.IstLinux) return;
             string pr = AktuellesProjekt;
             leer.Text = (pr.Length > 0 ? "Im Projekt „" + Name(pr) + "“ läuft gerade keine Sitzung. " : "")
+                + (FruehereImProjekt() ? "„Letzte Sitzung fortsetzen“ holt die letzte Unterhaltung mit ganzem Verlauf zurück (auch nach einem Neustart). " : "")
                 + "Starte hier eine neue oder führe im Reiter „Claude Code“ eine frühere weiter. "
                 + "Oben wechselst du das Projekt, mit „+“ legst du ein neues an.";
         }
@@ -468,6 +493,7 @@ namespace ModellStarter
                 if (ende) { sitzungen.Remove(s); BehaelterWeg(s); if (aktiv == s) aktiv = null; weg = true; }
             }
             if (!weg) return;
+            fruehereFuer = null;   // eine beendete Sitzung kann jetzt fortgesetzt werden
             List<TerminalSitzung> hier = ImProjekt();
             if (aktiv == null && hier.Count > 0) Zeigen(hier[hier.Count - 1]);
             else { KnoepfeZeigen(); Anordnen(); }

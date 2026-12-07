@@ -385,6 +385,14 @@ namespace ModellStarter
             terminalSeite.ProjektWaehlen = delegate(string pfad) { projektKarte.Wechseln(pfad); };
             terminalSeite.NeuesProjekt = delegate { projektKarte.NeuesProjekt(); };
             terminalSeite.NeueSitzung = delegate { ClaudeCodeStarten(); };
+            terminalSeite.LetzteSitzung = delegate { ClaudeCodeStarten(null, "--continue", "Letzte Sitzung"); };
+            terminalSeite.HatFruehere = delegate(string ordner)
+            {
+                string voll = Path.GetFullPath(ordner).TrimEnd('\\', '/');
+                foreach (ClaudeSitzung z in ClaudeSitzungen.Lesen(konfig))
+                    if (!string.IsNullOrEmpty(z.Ordner) && string.Equals(Path.GetFullPath(z.Ordner).TrimEnd('\\', '/'), voll, StringComparison.OrdinalIgnoreCase)) return true;
+                return false;
+            };
             seiten = new Control[] { einstellungsSeite, chatSeite, claudeSeite, terminalSeite, werkzeugSeite, gedaechtnisSeite, benchmarkSeite, logSeite, new HilfeSeite() };
             foreach (Control c in seiten) { c.Dock = DockStyle.Fill; rechts.Controls.Add(c); }
             SeiteZeigen(0);
