@@ -45,7 +45,9 @@ namespace ModellStarter
             T("MoE-Experten auf CPU",
                 "Nur für MoE-Modelle wie Qwen4-35B-A3B. Die Experten der ersten N Schichten bleiben im Arbeitsspeicher und werden von der CPU gerechnet.\n\n"
                 + "Das spart viel Grafikspeicher, damit mehr Kontext auf die Grafikkarte passt. Dafür wird das Schreiben etwas langsamer.\n\n"
-                + "Nur einschalten, wenn das Modell sonst nicht in den Grafikspeicher passt.\n\n"
+                + "Meist besser aus lassen: Steht „GPU-Schichten“ auf Automatisch, legt llama.cpp selbst genau so viele Experten in den Arbeitsspeicher, "
+                + "dass Modell und eingestellter Kontext auf die Grafikkarte passen. Ist dieser Schalter an, verteilt llama.cpp nicht mehr selbst; "
+                + "dann muss der Kontext auf die Grafikkarte passen, sonst bricht das Laden mit „out of memory“ ab.\n\n"
                 + "Der Regler reicht bis zur Schichtzahl des Modells, die der Starter aus der GGUF-Datei liest. Ganz rechts liegen alle Experten im Arbeitsspeicher. "
                 + "Auch der Regler für GPU-Schichten richtet sich danach.");
             T("Ladeart (--load-mode)",

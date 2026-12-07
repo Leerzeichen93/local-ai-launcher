@@ -357,7 +357,8 @@ namespace ModellStarter
                 if (gpuVoll && fitAbgebrochen)
                     Melden("[Starter] Tipp: Der Grafikspeicher hat nicht gereicht. Mit „MoE-Experten auf CPU“ verteilt llama.cpp das Modell nicht mehr selbst "
                         + "(„failed to fit params … already set by user“), alles Übrige und der ganze Kontext-Speicher (KV-Cache) wollen dann auf die Grafikkarte. "
-                        + "Abhilfe im Reiter „Server“: Kontext verkleinern (z. B. halbieren), oder „GPU-Schichten“ fest auf einen kleineren Wert stellen, oder MoE-Experten auf CPU ausschalten.");
+                        + "Abhilfe im Reiter „Server“: „MoE-Experten auf CPU“ ausschalten und GPU-Schichten auf Automatisch lassen. Dann legt llama.cpp selbst so viele Experten "
+                        + "in den Arbeitsspeicher, dass der eingestellte Kontext auf die Grafikkarte passt. Sonst den Kontext verkleinern.");
                 else if (gpuVoll)
                     Melden("[Starter] Tipp: Der Grafikspeicher hat nicht gereicht. Im Reiter „Server“ den Kontext verkleinern, KV-Cache auf q8_0 stellen oder „MoE-Experten auf CPU“ einschalten.");
             }
