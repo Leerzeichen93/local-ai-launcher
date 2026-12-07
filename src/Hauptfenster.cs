@@ -16,7 +16,7 @@ namespace ModellStarter
 {
     class Hauptfenster : Form
     {
-        public const string Version = "1.9.2";
+        public const string Version = "1.9.3";
 
         readonly Konfiguration konfig;
         readonly ServerSteuerung server = new ServerSteuerung();
@@ -97,6 +97,8 @@ namespace ModellStarter
             Load += delegate { ZustandLaden(); ModelleLaden(); StatusAnzeigen(); };
             Shown += delegate
             {
+                // nach einem Update: laufenden Server und Claude-Code-Sitzungen der vorigen Version übernehmen
+                UebergabeUebernehmen();
                 // erster Start: Grafikkarte wählen, fehlende Programme installieren; danach Pfade prüfen
                 if (string.IsNullOrEmpty(konfig.Grafikkarte) || !konfig.InstallationAngeboten)
                 {
@@ -726,9 +728,9 @@ namespace ModellStarter
                 f.ShowDialog(this);
                 if (f.NeustartGewuenscht)
                 {
-                    // neue Version wurde eingespielt: schließen, das Skript baut und startet neu
-                    server.Stoppen();
-                    for (int i = 0; i < 40 && server.Laeuft; i++) System.Threading.Thread.Sleep(100);
+                    // neue Version wurde eingespielt: schließen, das Skript baut und startet neu.
+                    // Server und Claude-Code-Sitzungen laufen weiter, die neue Version übernimmt sie.
+                    Uebergeben();
                     Close();
                     return;
                 }
@@ -1284,6 +1286,17 @@ namespace ModellStarter
 
         void BeimSchliessen(object sender, FormClosingEventArgs e)
         {
+            if (uebergabe)
+            {
+                // Update: nichts beenden, nur Einstellungen sichern
+                EinstellungenSpeichern();
+                ZustandSpeichern();
+                taktgeber.Stop();
+                benchmarkSeite.Beenden();
+                speicher.Dispose();
+                server.Dispose();
+                return;
+            }
             if (terminalSeite != null && terminalSeite.Anzahl > 0)
             {
                 DialogResult a2 = Hinweisfenster.Show(this, "Im Reiter „Terminal“ " + (terminalSeite.Anzahl == 1 ? "läuft noch eine Claude-Code-Sitzung" : "laufen noch " + terminalSeite.Anzahl + " Claude-Code-Sitzungen")
@@ -1304,6 +1317,122 @@ namespace ModellStarter
             speicher.Dispose();
             if (terminalSeite != null) terminalSeite.AlleBeenden();
             server.Dispose();
+        }
+
+        // ================================================================ Update ohne Anhalten
+        //   Vor dem Update schreibt der Starter in uebergabe.ini, welcher Server und welche Sitzungen laufen,
+        //   und lässt sie los. Die neue Version liest die Datei beim Start, übernimmt beides und löscht sie.
+
+        bool uebergabe;
+        string UebergabePfad { get { return Path.Combine(konfig.ProgrammOrdner, "uebergabe.ini"); } }
+
+        void Uebergeben()
+        {
+            uebergabe = true;
+            StringBuilder sb = new StringBuilder();
+            sb.Append("# Übergabe an die neue Version des Starters (wird beim nächsten Start gelesen und gelöscht)\r\n");
+            sb.Append("zeit=" + DateTime.Now.ToString("o") + "\r\n");
+            try
+            {
+                if (server.Laeuft)
+                {
+                    int port = server.Port;
+                    string engine = server.Engine ?? "llama", name = server.ModellName ?? "";
+                    DateTime start = server.Startzeit;
+                    int pid = server.Loslassen();
+                    sb.Append("server_engine=" + engine + "\r\n");
+                    sb.Append("server_pid=" + pid + "\r\n");
+                    sb.Append("server_port=" + port + "\r\n");
+                    sb.Append("server_modell=" + name + "\r\n");
+                    sb.Append("server_start=" + start.ToString("o") + "\r\n");
+                    sb.Append("server_kontext=" + laufenderKontext + "\r\n");
+                    sb.Append("server_kurzfassung=" + laufendeKurzfassung.Replace("\r", " ").Replace("\n", " ") + "\r\n");
+                    sb.Append("server_kommandozeile=" + laufendeKommandozeile.Replace("\r", " ").Replace("\n", " ") + "\r\n");
+                    sb.Append("server_schluessel=" + (BenchmarkLauf.Schluessel ?? "") + "\r\n");
+                }
+            }
+            catch { }
+            try
+            {
+                if (terminalSeite != null)
+                {
+                    List<string> s = terminalSeite.AlleUebergeben();
+                    for (int i = 0; i < s.Count; i++) sb.Append("sitzung" + (i + 1) + "=" + s[i] + "\r\n");
+                }
+            }
+            catch { }
+            try { File.WriteAllText(UebergabePfad, sb.ToString(), new UTF8Encoding(false)); } catch { }
+        }
+
+        void UebergabeUebernehmen()
+        {
+            Dictionary<string, string> w;
+            try
+            {
+                if (!File.Exists(UebergabePfad)) return;
+                w = IniDatei.Lesen(UebergabePfad);
+                File.Delete(UebergabePfad);
+            }
+            catch { return; }
+            string s;
+            DateTime zeit;
+            // nur frisch (sonst stammt die Datei von einem abgebrochenen Update)
+            if (!w.TryGetValue("zeit", out s) || !DateTime.TryParse(s, null, System.Globalization.DateTimeStyles.RoundtripKind, out zeit)
+                || (DateTime.Now - zeit).TotalMinutes > 30) return;
+
+            int port, pid;
+            if (w.TryGetValue("server_port", out s) && int.TryParse(s, out port) && port > 0 && !server.Laeuft)
+            {
+                if (!w.TryGetValue("server_pid", out s) || !int.TryParse(s, out pid)) pid = 0;
+                string engine = w.TryGetValue("server_engine", out s) && s == "strata" ? "strata" : "llama";
+                string name = w.TryGetValue("server_modell", out s) ? s : "";
+                string schluessel = w.TryGetValue("server_schluessel", out s) && s.Length > 0 ? s : null;
+                DateTime start;
+                if (!w.TryGetValue("server_start", out s) || !DateTime.TryParse(s, null, System.Globalization.DateTimeStyles.RoundtripKind, out start)) start = DateTime.Now;
+                int kontext;
+                if (w.TryGetValue("server_kontext", out s) && int.TryParse(s, out kontext)) laufenderKontext = kontext;
+                laufendeKurzfassung = w.TryGetValue("server_kurzfassung", out s) ? s : "";
+                laufendeKommandozeile = w.TryGetValue("server_kommandozeile", out s) ? s : "";
+                try
+                {
+                    if (engine == "strata")
+                    {
+                        string exe = strataFeld != null ? (strataFeld.Exe ?? Strata.ExeFinden(strataFeld.Einstellungen)) : null;
+                        server.Uebernehmen("strata", 0, port, name, start, "http://127.0.0.1:" + port + "/v1/models", schluessel,
+                            exe == null ? (Action)null : delegate { Strata.Stoppen(exe); });
+                    }
+                    else
+                    {
+                        if (pid <= 0) throw new InvalidOperationException("ohne Prozessnummer");
+                        server.Uebernehmen("llama", pid, port, name, start, "http://127.0.0.1:" + port + "/health", null, null);
+                    }
+                    laufendeEngine = engine;
+                    ClaudeStarter.Token = schluessel ?? "local";
+                    BenchmarkLauf.Schluessel = schluessel;
+                    heroTitel.Text = name;
+                }
+                catch (Exception ex)
+                {
+                    LogZeileAnhaengen("[Starter] Der Server der vorigen Version ließ sich nicht übernehmen (" + ex.Message + ").");
+                }
+                StatusAnzeigen();
+            }
+
+            if (terminalSeite == null) return;
+            int zurueck = 0, fehl = 0;
+            for (int i = 1; i <= 50; i++)
+            {
+                if (!w.TryGetValue("sitzung" + i, out s)) break;
+                string grund = null;
+                try { grund = terminalSeite.Wiederaufnehmen(s); } catch (Exception ex) { grund = ex.Message; }
+                if (grund == null) zurueck++;
+                else if (grund != "Sitzung beendet") { fehl++; LogZeileAnhaengen("[Starter] Eine Claude-Code-Sitzung ließ sich nicht wieder einbetten (" + grund + "), sie liegt als eigenes Fenster in der Taskleiste."); }
+            }
+            if (zurueck > 0)
+            {
+                LogZeileAnhaengen("[Starter] " + (zurueck == 1 ? "Eine Claude-Code-Sitzung lief" : zurueck + " Claude-Code-Sitzungen liefen") + " während des Updates weiter und " + (zurueck == 1 ? "ist" : "sind") + " wieder im Reiter „Terminal“.");
+                SeiteZeigen(3);
+            }
         }
 
         void Meldung(string text, MessageBoxIcon symbol)

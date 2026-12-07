@@ -1,6 +1,7 @@
 # Build-Ausgaben (entstehen durch build.cmd / build.sh)
 *.exe
 *.exe.alt
+*.exe.alt.*
 *.exe.config
 *.dll
 *.pdb
@@ -24,6 +25,7 @@ strata.ini
 benchmark.ini
 sitzungsnamen.ini
 projekte.ini
+uebergabe.ini
 gescannt.txt
 *.db
 *.db-journal

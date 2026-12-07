@@ -4,6 +4,8 @@
 // Ausgabe, und sie kommt damit zurecht, dass sich das Startprogramm nach dem Start vom Server löst.
 // Es läuft immer nur eine Instanz. Ein Job-Objekt sorgt dafür, dass der Server
 // auch dann beendet wird, wenn der Starter abstürzt oder hart geschlossen wird.
+// Beim Update des Starters lässt sie den Server los (Loslassen) und die neue Version übernimmt ihn
+// (Uebernehmen); die KI läuft dabei einfach weiter.
 
 using System;
 using System.Diagnostics;
@@ -25,6 +27,7 @@ namespace ModellStarter
         JobObjekt job;
         string pruefUrl, pruefSchluessel;
         bool abgekoppelt;            // Startprogramm beendet, Server läuft eigenständig weiter (Strata)
+        bool uebernommen;            // von der vorigen Starter-Version übernommen (Ausgabe nicht mehr lesbar)
         Action stoppBefehl;          // zusätzlicher Befehl zum Beenden (z. B. strata launch --stop)
         public string Engine { get; private set; }   // "llama" oder "strata"
 
@@ -68,6 +71,7 @@ namespace ModellStarter
                 pruefSchluessel = schluessel;
                 stoppBefehl = stopp;
                 abgekoppelt = false;
+                uebernommen = false;
                 if (Laeuft) throw new InvalidOperationException("Es läuft bereits ein Server.");
 
                 ModellName = modellName;
@@ -190,6 +194,21 @@ namespace ModellStarter
             {
                 try { if (!p.HasExited) p.Kill(); }
                 catch (Exception ex) { Melden("[Starter] Fehler beim Beenden: " + ex.Message); }
+                // übernommener Server ist kein eigenes Kind: auf das Ende nicht nur über das Ereignis verlassen
+                bool uebern;
+                lock (sperre) uebern = uebernommen;
+                if (uebern)
+                {
+                    try { p.WaitForExit(5000); } catch { }
+                    bool fertig = false;
+                    lock (sperre)
+                    {
+                        bool weg = true;
+                        try { weg = p.HasExited; } catch { }
+                        if (weg && prozess == p) { prozess = null; ProzessId = 0; fertig = true; }
+                    }
+                    if (fertig) { Melden("[Starter] Server beendet."); StatusSetzen(ServerStatus.Aus); }
+                }
             }
             if (los)
             {
@@ -197,6 +216,85 @@ namespace ModellStarter
                 Melden("[Starter] Server beendet.");
                 StatusSetzen(ServerStatus.Aus);
             }
+        }
+
+        // ---------------------------------------------------------------- Update ohne Anhalten
+
+        // Lässt den Server los, ohne ihn zu beenden: das Job-Objekt beendet ihn beim Schließen nicht mehr,
+        // Stoppen und Dispose tun danach nichts. Liefert die PID (0 bei Strata oder wenn nichts läuft).
+        public int Loslassen()
+        {
+            lock (sperre)
+            {
+                int pid = 0;
+                if (job != null) { try { job.BeendenBeimSchliessen(false); } catch { } }
+                if (prozess != null)
+                {
+                    try { pid = prozess.Id; prozess.Exited -= ProzessBeendet; prozess.EnableRaisingEvents = false; } catch { }
+                    prozess = null;
+                }
+                ProzessId = 0;
+                abgekoppelt = false;
+                stoppBefehl = null;
+                if (logDatei != null)
+                {
+                    try { logDatei.WriteLine("[Starter] Der Starter wird aktualisiert, der Server läuft weiter."); logDatei.Dispose(); } catch { }
+                    logDatei = null;
+                }
+                Status = ServerStatus.Aus;   // ohne Meldung: das Fenster schließt sich gleich
+                return pid;
+            }
+        }
+
+        // Übernimmt einen Server, den die vorige Version gestartet hat. pid 0 = ohne eigenen Prozess (Strata).
+        // pruefUrl: Adresse, die antwortet, sobald der Server bereit ist.
+        public void Uebernehmen(string engine, int pid, int port, string modellName, DateTime startzeit,
+            string pruefUrl, string schluessel, Action stopp)
+        {
+            Process p = null;
+            if (pid > 0)
+            {
+                p = Process.GetProcessById(pid);   // wirft, wenn es ihn nicht mehr gibt
+                if (p.HasExited) throw new InvalidOperationException("Der Server läuft nicht mehr.");
+            }
+            lock (sperre)
+            {
+                if (Laeuft) throw new InvalidOperationException("Es läuft bereits ein Server.");
+                Engine = engine;
+                this.pruefUrl = pruefUrl;
+                pruefSchluessel = schluessel;
+                stoppBefehl = stopp;
+                ModellName = modellName;
+                Port = port;
+                Startzeit = startzeit;
+                stoppAngefordert = false;
+                uebernommen = true;
+                LogDateiPfad = null;
+                logDatei = null;
+                if (p != null)
+                {
+                    prozess = p;
+                    ProzessId = p.Id;
+                    abgekoppelt = false;
+                    p.EnableRaisingEvents = true;
+                    p.Exited += ProzessBeendet;
+                    // wieder an den Starter binden, damit er bei einem Absturz nicht allein weiterläuft
+                    if (job != null) { try { job.Zuordnen(p); } catch { } }
+                }
+                else abgekoppelt = true;
+            }
+            Melden("[Starter] Server von der vorigen Version übernommen (" + modellName + ", Port " + port
+                + (pid > 0 ? ", PID " + pid : "") + "). Er lief während des Updates weiter. Seine Ausgabe erscheint erst nach dem nächsten Serverstart wieder hier.");
+            if (Antwortet(pruefUrl, schluessel))
+            {
+                BereitZeit = DateTime.Now;
+                StatusSetzen(ServerStatus.Bereit);
+                return;
+            }
+            StatusSetzen(ServerStatus.Laedt);
+            System.Threading.Thread t = new System.Threading.Thread(Pruefen);
+            t.IsBackground = true;
+            t.Start();
         }
 
         void AusgabeEmpfangen(object sender, DataReceivedEventArgs e)
@@ -215,6 +313,7 @@ namespace ModellStarter
         void ProzessBeendet(object sender, EventArgs e)
         {
             Process p = (Process)sender;
+            lock (sperre) { if (uebernommen && prozess != p) return; }   // schon in Stoppen erledigt
             int code = 0;
             try
             {
@@ -229,7 +328,7 @@ namespace ModellStarter
             lock (sperre) { absichtlich = stoppAngefordert; }
 
             // Strata: Startprogramm hat sich sauber beendet, der Server läuft eigenständig weiter
-            if (!absichtlich && code == 0 && pruefUrl != null && (Status == ServerStatus.Laedt || Status == ServerStatus.Bereit))
+            if (!absichtlich && !uebernommen && code == 0 && pruefUrl != null && (Status == ServerStatus.Laedt || Status == ServerStatus.Bereit))
             {
                 bool da = Status == ServerStatus.Bereit;
                 for (int i = 0; i < 5 && !da; i++) { if (Antwortet(pruefUrl, pruefSchluessel)) da = true; else System.Threading.Thread.Sleep(1000); }
@@ -375,6 +474,22 @@ namespace ModellStarter
                 Marshal.StructureToPtr(info, zeiger, false);
                 if (!SetInformationJobObject(handle, JobObjectExtendedLimitInformation, zeiger, (uint)laenge))
                     throw new InvalidOperationException("Job-Objekt nicht eingerichtet.");
+            }
+            finally { Marshal.FreeHGlobal(zeiger); }
+        }
+
+        // an: Prozesse enden mit dem Starter (Normalfall); aus: sie laufen weiter (Update des Starters)
+        public void BeendenBeimSchliessen(bool an)
+        {
+            ErweiterteGrenzen info = new ErweiterteGrenzen();
+            info.Basis.LimitFlags = an ? JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE : 0;
+            int laenge = Marshal.SizeOf(typeof(ErweiterteGrenzen));
+            IntPtr zeiger = Marshal.AllocHGlobal(laenge);
+            try
+            {
+                Marshal.StructureToPtr(info, zeiger, false);
+                if (!SetInformationJobObject(handle, JobObjectExtendedLimitInformation, zeiger, (uint)laenge))
+                    throw new InvalidOperationException("Job-Objekt nicht geändert.");
             }
             finally { Marshal.FreeHGlobal(zeiger); }
         }

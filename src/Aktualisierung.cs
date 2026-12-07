@@ -1083,7 +1083,7 @@ namespace ModellStarter
         // ---------------------------------------------------------------- Modell-Starter aus ZIP
 
         // Diese Dateien und Ordner gehören dem Benutzer und werden nie überschrieben
-        static readonly string[] Behalten = { "starter.ini", "freigaben.ini", "zustand.ini", "profile", "logs", "benchmarks", "src-alt", "llama", "llama-alt", "templates", "nachschlagewerk", "strata.ini", "chats", "searxng", "projekte.ini" };
+        static readonly string[] Behalten = { "starter.ini", "freigaben.ini", "zustand.ini", "profile", "logs", "benchmarks", "src-alt", "llama", "llama-alt", "templates", "nachschlagewerk", "strata.ini", "chats", "searxng", "projekte.ini", "uebergabe.ini" };
 
         void StarterEinspielen()
         {
@@ -1162,7 +1162,8 @@ namespace ModellStarter
             Cursor = Cursors.Default;
 
             if (Hinweisfenster.Show(this, "Version " + version + " einspielen? Installiert ist " + Hauptfenster.Version + ".\n\n"
-                + "Der Starter schließt sich (ein laufender Server wird beendet), baut die neue Version mit build.cmd und startet sie wieder. "
+                + "Der Starter schließt sich, baut die neue Version mit build.cmd und startet sie wieder. Ein laufender Server und die Claude-Code-Sitzungen "
+                + "laufen dabei weiter, die neue Version übernimmt sie. "
                 + "Deine Einstellungen, Freigaben, Profile, Benchmarks und Logs bleiben. Klappt alles, werden die entpackten Dateien"
                 + (geladen ? ", der Download" : "") + " und die Sicherung der alten Quelle (src-alt) danach gelöscht.",
                 Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) { Wegraeumen(zwischen, geladen ? zip : null); return; }
@@ -1200,10 +1201,11 @@ namespace ModellStarter
             StringBuilder sb = new StringBuilder();
             sb.Append("@echo off\r\nchcp 65001 >nul\r\ntitle Modell-Starter wird aktualisiert\r\n");
             sb.Append("echo Warte, bis der Modell-Starter geschlossen ist ...\r\n");
-            // höchstens etwa 30 Sekunden warten, dann hart beenden (z. B. wenn eine Rückfrage offen blieb)
+            // höchstens etwa 30 Sekunden warten, dann hart beenden (z. B. wenn eine Rückfrage offen blieb);
+            // nur den Starter selbst (ohne /T), damit Server und Claude-Code-Sitzungen weiterlaufen
             sb.Append("set /a runde=0\r\n");
             sb.Append(":warten\r\ntasklist /fi \"PID eq " + pid + "\" 2>nul | find \"" + pid + "\" >nul || goto zu\r\n");
-            sb.Append("set /a runde+=1\r\nif %runde% geq 30 (echo Der Starter reagiert nicht, er wird beendet ... & taskkill /F /T /PID " + pid + " >nul 2>nul & ping -n 3 127.0.0.1 >nul & goto zu)\r\n");
+            sb.Append("set /a runde+=1\r\nif %runde% geq 30 (echo Der Starter reagiert nicht, er wird beendet ... & taskkill /F /PID " + pid + " >nul 2>nul & ping -n 3 127.0.0.1 >nul & goto zu)\r\n");
             sb.Append("ping -n 2 127.0.0.1 >nul\r\ngoto warten\r\n:zu\r\n");
             // weitere offene Starter-Fenster (zweites Fenster, alte Version) sperren die exe ebenfalls
             sb.Append("tasklist /fi \"IMAGENAME eq ModellStarter.exe\" 2>nul | find /i \"ModellStarter.exe\" >nul && (echo Ein weiteres Starter-Fenster ist noch offen, es wird beendet ... & taskkill /F /IM ModellStarter.exe >nul 2>nul & ping -n 3 127.0.0.1 >nul)\r\n");

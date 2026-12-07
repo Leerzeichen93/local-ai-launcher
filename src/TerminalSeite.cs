@@ -490,6 +490,55 @@ namespace ModellStarter
             Pruefen();
         }
 
+        // Update des Starters: Sitzungen nicht beenden, sondern als eigene (minimierte) Fenster freigeben.
+        // Die neue Version holt sie über Wiederaufnehmen zurück; klappt das nicht, bleiben sie in der Taskleiste.
+        // Liefert je Sitzung: PID|Fenster|Titel|Ordner
+        public List<string> AlleUebergeben()
+        {
+            waechter.Stop();
+            List<string> r = new List<string>();
+            foreach (TerminalSitzung s in sitzungen.ToArray())
+            {
+                try
+                {
+                    if (s.Prozess.HasExited || !IsWindow(s.Fenster)) continue;
+                    SetParent(s.Fenster, IntPtr.Zero);
+                    SetWindowLong(s.Fenster, GWL_STYLE, s.AlterStil);
+                    SetWindowPos(s.Fenster, IntPtr.Zero, S(80), S(80), S(1100), S(700), 0x0020 | 0x0004 | 0x0010);   // FRAMECHANGED | NOZORDER | NOACTIVATE
+                    ShowWindow(s.Fenster, 7);   // SW_SHOWMINNOACTIVE
+                    r.Add(s.Prozess.Id + "|" + s.Fenster.ToInt64() + "|" + Rein(s.Titel) + "|" + Rein(s.Ordner));
+                }
+                catch { }
+            }
+            sitzungen.Clear();
+            return r;
+        }
+
+        static string Rein(string t) { return (t ?? "").Replace("|", "/").Replace("\r", " ").Replace("\n", " "); }
+
+        // Sitzung aus der vorigen Version wieder einbetten (Eintrag aus AlleUebergeben); null bei Erfolg, sonst der Grund
+        public string Wiederaufnehmen(string eintrag)
+        {
+            string[] t = (eintrag ?? "").Split('|');
+            if (t.Length < 4) return "Eintrag unvollständig";
+            int pid; long fenster;
+            if (!int.TryParse(t[0], out pid) || !long.TryParse(t[1], out fenster)) return "Eintrag unvollständig";
+            Process p;
+            try { p = Process.GetProcessById(pid); if (p.HasExited) return "Sitzung beendet"; }
+            catch { return "Sitzung beendet"; }
+            IntPtr h = new IntPtr(fenster);
+            if (!IsWindow(h))
+            {
+                // Fenster neu suchen (über die Konsole des Prozesses)
+                string klasse;
+                h = Konsolenwahl.KonsolenFenster(p, out klasse);
+                if (h == IntPtr.Zero) return "Konsolenfenster nicht gefunden";
+            }
+            ShowWindow(h, 9);   // SW_RESTORE, damit die Größe wieder stimmt
+            if (!waechter.Enabled) waechter.Start();
+            return Einbetten(p, h, t[2], t[3]);
+        }
+
         // Beim Schließen des Starters alle eingebetteten Sitzungen beenden
         public void AlleBeenden()
         {

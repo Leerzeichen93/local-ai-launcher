@@ -1,5 +1,20 @@
-Modell-Starter (Version 1.9.2)
+Modell-Starter (Version 1.9.3)
 =======================================
+
+Neu in 1.9.3: Starter-Update, ohne die KI anzuhalten
+
+- "Aktualisieren ..." spielt eine neue Starter-Version ein, ohne den
+  laufenden Server zu beenden. Auch die Claude-Code-Sitzungen im Reiter
+  "Terminal" laufen weiter. Die neue Version übernimmt beides beim Start
+  (Datei uebergabe.ini, wird danach gelöscht); die Sitzungen stehen
+  wieder im Reiter "Terminal".
+- Klappt das Zurückholen einer Sitzung nicht, liegt sie als eigenes
+  Fenster in der Taskleiste. Die Ausgabe des übernommenen Servers zeigt
+  der Reiter "Log" erst nach dem nächsten Serverstart wieder.
+- Gilt ab dem Update NACH 1.9.3: Das Update auf 1.9.3 selbst macht
+  noch die alte Version, die den Server dabei beendet.
+- Ein Update von llama.cpp selbst braucht weiterhin einen Neustart des
+  Servers (die Programmdatei wird ausgetauscht).
 
 Neu in 1.9.2: Gedanken in Claude Code lesbar, Hell/Dunkel wie Windows
 
