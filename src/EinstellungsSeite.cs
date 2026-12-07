@@ -315,7 +315,8 @@ namespace ModellStarter
             {
                 gpuSchichten.Hoechstwert(schichten + 1);   // + Ausgabeschicht
                 cpuMoe.Hoechstwert(schichten);
-                schichtInfo.Text = "Das Modell hat " + schichten + " Schichten. " + schichten + " = alle Experten im RAM (wie --cpu-moe).";
+                schichtInfo.Text = "Das Modell hat " + schichten + " Schichten. " + schichten + " = alle Experten im RAM (wie --cpu-moe). "
+                    + "Achtung: Ist das hier an, verteilt llama.cpp den Rest nicht mehr selbst. Reicht der Grafikspeicher dann nicht, den Kontext verkleinern.";
             }
             else
             {

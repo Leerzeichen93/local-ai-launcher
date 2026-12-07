@@ -28,6 +28,7 @@ namespace ModellStarter
         string pruefUrl, pruefSchluessel;
         bool abgekoppelt;            // Startprogramm beendet, Server läuft eigenständig weiter (Strata)
         bool uebernommen;            // von der vorigen Starter-Version übernommen (Ausgabe nicht mehr lesbar)
+        bool fitAbgebrochen, gpuVoll; // für einen Tipp, wenn das Laden am Grafikspeicher scheitert
         Action stoppBefehl;          // zusätzlicher Befehl zum Beenden (z. B. strata launch --stop)
         public string Engine { get; private set; }   // "llama" oder "strata"
 
@@ -72,6 +73,7 @@ namespace ModellStarter
                 stoppBefehl = stopp;
                 abgekoppelt = false;
                 uebernommen = false;
+                fitAbgebrochen = gpuVoll = false;
                 if (Laeuft) throw new InvalidOperationException("Es läuft bereits ein Server.");
 
                 ModellName = modellName;
@@ -302,6 +304,9 @@ namespace ModellStarter
             if (e.Data == null) return;
             string zeile = e.Data;
             Melden(zeile);
+            if (zeile.IndexOf("failed to fit params", StringComparison.OrdinalIgnoreCase) >= 0) fitAbgebrochen = true;
+            if (zeile.IndexOf("out of memory", StringComparison.OrdinalIgnoreCase) >= 0
+                || zeile.IndexOf("failed to allocate", StringComparison.OrdinalIgnoreCase) >= 0) gpuVoll = true;
 
             if (pruefUrl == null && Status == ServerStatus.Laedt && zeile.IndexOf("listening on", StringComparison.OrdinalIgnoreCase) >= 0)
             {
@@ -347,7 +352,15 @@ namespace ModellStarter
             if (absichtlich)
                 Melden("[Starter] Server beendet.");
             else
+            {
                 Melden("[Starter] FEHLER: Der Server hat sich selbst beendet (Code " + code + "). Die Ursache steht meist in den roten Zeilen darüber.");
+                if (gpuVoll && fitAbgebrochen)
+                    Melden("[Starter] Tipp: Der Grafikspeicher hat nicht gereicht. Mit „MoE-Experten auf CPU“ verteilt llama.cpp das Modell nicht mehr selbst "
+                        + "(„failed to fit params … already set by user“), alles Übrige und der ganze Kontext-Speicher (KV-Cache) wollen dann auf die Grafikkarte. "
+                        + "Abhilfe im Reiter „Server“: Kontext verkleinern (z. B. halbieren), oder „GPU-Schichten“ fest auf einen kleineren Wert stellen, oder MoE-Experten auf CPU ausschalten.");
+                else if (gpuVoll)
+                    Melden("[Starter] Tipp: Der Grafikspeicher hat nicht gereicht. Im Reiter „Server“ den Kontext verkleinern, KV-Cache auf q8_0 stellen oder „MoE-Experten auf CPU“ einschalten.");
+            }
 
             lock (sperre)
             {
