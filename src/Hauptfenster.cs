@@ -426,6 +426,8 @@ namespace ModellStarter
         TerminalSeite terminalSeite;
         SitzungsKarte sitzungsKarte;
         Schalter eingebettetSchalter, gedankenSchalter;
+        ComboBox agentenWahl;         // parallele Unteragenten in Claude Code
+        int laufendePlaetze = 1;      // -np des laufenden llama-servers
         Label infoFreigaben;
 
         Control BaueClaudeSeite()
@@ -480,6 +482,28 @@ namespace ModellStarter
             gedankenSchalter.Checked = true;
             gedankenSchalter.CheckedChanged += delegate { ZustandSpeichern(); };
             werte.Inhalt.Controls.Add(gedankenSchalter);
+            // parallele Agenten (CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS)
+            TableLayoutPanel agZeile = new TableLayoutPanel();
+            agZeile.ColumnCount = 2;
+            agZeile.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, S(180)));
+            agZeile.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            agZeile.AutoSize = true;
+            agZeile.Dock = DockStyle.Top;
+            agZeile.BackColor = Design.Flaeche;
+            agZeile.Margin = new Padding(0, S(12), 0, 0);
+            Label agName = Design.Text("Parallele Agenten", 14, Design.Gedaempft, false);
+            agName.Anchor = AnchorStyles.Left;
+            agZeile.Controls.Add(agName, 0, 0);
+            agentenWahl = Wahl.Liste(new Wahl("auto", "Automatisch (so viele wie Plätze im Server, -np)"),
+                new Wahl("1", "1 (einer nach dem anderen)"), new Wahl("2", "2"), new Wahl("3", "3"), new Wahl("4", "4"), new Wahl("8", "8"),
+                new Wahl("0", "Wie Claude Code (bis 20)"));
+            agentenWahl.Width = S(420);
+            Wahl.Setzen(agentenWahl, "auto");
+            agentenWahl.SelectedIndexChanged += delegate { ZustandSpeichern(); ClaudeInfoAktualisieren(); };
+            new ToolTip().SetToolTip(agentenWahl, "Wie viele Unteragenten Claude Code gleichzeitig arbeiten lassen darf. "
+                + "Jeder braucht einen eigenen Platz im Server; mehr Agenten als Plätze warten nur und lesen den Kontext neu ein.");
+            agZeile.Controls.Add(agentenWahl, 1, 0);
+            werte.Inhalt.Controls.Add(agZeile);
             Knopf starten = new Knopf("Neue Sitzung starten", KnopfArt.Primaer);
             starten.Margin = new Padding(0, S(16), 0, 0);
             starten.Click += delegate { ClaudeCodeStarten(); };
@@ -965,6 +989,7 @@ namespace ModellStarter
             {
                 EinstellungenSpeichern();
                 laufenderKontext = e.KontextFuerClaude;
+                laufendePlaetze = e.Plaetze;
                 laufendeKurzfassung = e.Kurzfassung();
                 laufendeKommandozeile = "\"" + konfig.LlamaServerExe + "\" " + Argumente();
                 heroTitel.Text = aktuellesModell.Name;
@@ -1110,6 +1135,7 @@ namespace ModellStarter
                 Gedaechtnis.VorStart(konfig, server.Laeuft ? server.ModellName : (StrataGewaehlt ? strataFeld.Einstellungen.Name : (aktuellesModell != null ? aktuellesModell.Name : "")), kontext);
                 bool einbetten = eingebettetSchalter != null && eingebettetSchalter.Checked && terminalSeite.Moeglich;
                 ClaudeStarter.GedankenEinstellen(konfig, gedankenSchalter == null || gedankenSchalter.Checked);
+                ClaudeStarter.MaxAgenten = AgentenZahl();
                 Process p = ClaudeStarter.Starten(konfig, ordner, port, kontext, zusatz, einbetten);
                 if (einbetten && p != null)
                 {
@@ -1119,6 +1145,17 @@ namespace ModellStarter
                 }
             }
             catch (Exception ex) { Meldung(ex.Message, MessageBoxIcon.Error); }
+        }
+
+        // Parallele Agenten für Claude Code: 0 = Standard von Claude Code; „auto“ = Plätze (-np) des llama-servers
+        int AgentenZahl()
+        {
+            string w = agentenWahl != null ? Wahl.Lesen(agentenWahl) : "auto";
+            int n;
+            if (w != "auto") return int.TryParse(w, out n) ? n : 0;
+            if (server.Laeuft) return server.Engine == "strata" ? 0 : Math.Max(1, laufendePlaetze);
+            if (StrataGewaehlt) return 0;
+            return aktuellesModell != null ? Math.Max(1, EinstellungenFuer(aktuellesModell).Plaetze) : 1;
         }
 
         // Port und Kontext: vom laufenden Server, sonst aus den aktuellen Einstellungen
@@ -1265,6 +1302,7 @@ namespace ModellStarter
             if (w.TryGetValue("engine", out s) && s == "strata") zustandEngine = "strata";
             if (eingebettetSchalter != null && w.TryGetValue("claude_eingebettet", out s)) eingebettetSchalter.Checked = s == "ja" && !Plattform.IstLinux;
             if (gedankenSchalter != null && w.TryGetValue("claude_gedanken", out s)) gedankenSchalter.Checked = s != "nein";
+            if (agentenWahl != null && w.TryGetValue("claude_agenten", out s)) Wahl.Setzen(agentenWahl, s);
             Wahl.Setzen(engineWahl, zustandEngine);
             zustandGeladen = true;
             EngineAnzeigen();
@@ -1281,6 +1319,7 @@ namespace ModellStarter
                     + "projektordner=" + projektFeld.Text.Trim() + "\r\n"
                     + "engine=" + (StrataGewaehlt ? "strata" : "llama") + "\r\n"
                     + "claude_eingebettet=" + (eingebettetSchalter != null && eingebettetSchalter.Checked ? "ja" : "nein") + "\r\n"
+                    + "claude_agenten=" + (agentenWahl != null ? Wahl.Lesen(agentenWahl) : "auto") + "\r\n"
                     + "claude_gedanken=" + (gedankenSchalter == null || gedankenSchalter.Checked ? "ja" : "nein") + "\r\n"
                     + "farbschema=" + Farbschema.Modus + "\r\n",
                     new UTF8Encoding(false));
@@ -1352,6 +1391,7 @@ namespace ModellStarter
                     sb.Append("server_modell=" + name + "\r\n");
                     sb.Append("server_start=" + start.ToString("o") + "\r\n");
                     sb.Append("server_kontext=" + laufenderKontext + "\r\n");
+                    sb.Append("server_plaetze=" + laufendePlaetze + "\r\n");
                     sb.Append("server_kurzfassung=" + laufendeKurzfassung.Replace("\r", " ").Replace("\n", " ") + "\r\n");
                     sb.Append("server_kommandozeile=" + laufendeKommandozeile.Replace("\r", " ").Replace("\n", " ") + "\r\n");
                     sb.Append("server_schluessel=" + (BenchmarkLauf.Schluessel ?? "") + "\r\n");
@@ -1397,6 +1437,8 @@ namespace ModellStarter
                 if (!w.TryGetValue("server_start", out s) || !DateTime.TryParse(s, null, System.Globalization.DateTimeStyles.RoundtripKind, out start)) start = DateTime.Now;
                 int kontext;
                 if (w.TryGetValue("server_kontext", out s) && int.TryParse(s, out kontext)) laufenderKontext = kontext;
+                int plaetze;
+                if (w.TryGetValue("server_plaetze", out s) && int.TryParse(s, out plaetze) && plaetze > 0) laufendePlaetze = plaetze;
                 laufendeKurzfassung = w.TryGetValue("server_kurzfassung", out s) ? s : "";
                 laufendeKommandozeile = w.TryGetValue("server_kommandozeile", out s) ? s : "";
                 try

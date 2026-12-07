@@ -16,6 +16,10 @@ namespace ModellStarter
         // Zugangsschlüssel für den lokalen Server ("local" bei llama-server, bei Strata ggf. der eigene Schlüssel)
         public static string Token = "local";
 
+        // Wie viele Unteragenten Claude Code gleichzeitig laufen lassen darf (0 = Standard von Claude Code, 20).
+        // Mehr als die Plätze des Servers (-np) bringt nichts: die übrigen warten auf einen freien Platz.
+        public static int MaxAgenten = 0;
+
         // Umgebungsvariablen für Claude Code. Leerer Wert = Variable entfernen.
         public static List<KeyValuePair<string, string>> Umgebung(Konfiguration k, int port, int kontext)
         {
@@ -32,6 +36,7 @@ namespace ModellStarter
             u.Add(Paar("CLAUDE_CODE_ATTRIBUTION_HEADER", "0"));
             u.Add(Paar("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1"));
             u.Add(Paar("ENABLE_TOOL_SEARCH", "false"));
+            u.Add(Paar("CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS", MaxAgenten > 0 ? MaxAgenten.ToString() : ""));
             // gefundene Programme (Reiter Werkzeuge): Ordner in PATH, JAVA_HOME, ANDROID_HOME
             try { u.AddRange(Freigaben.Laden(k).Umgebung()); } catch { }
             return u;
