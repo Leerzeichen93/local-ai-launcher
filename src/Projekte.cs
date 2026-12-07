@@ -44,6 +44,7 @@ namespace ModellStarter
             wahl.Font = Design.Schrift(14);
             wahl.Width = S(480);
             wahl.MaxDropDownItems = 20;
+            Wahl.SelbstMalen(wahl);
             wahl.Margin = new Padding(0, S(12), 0, 0);
             wahl.SelectedIndexChanged += delegate
             {

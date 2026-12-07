@@ -466,7 +466,28 @@ namespace ModellStarter
             c.Width = Design.S(340);
             c.Margin = new Padding(0, Design.S(4), 0, Design.S(4));
             c.Items.AddRange(eintraege);
+            SelbstMalen(c);
             return c;
+        }
+
+        // Auswahllisten selbst malen: Windows zeichnet das Feld einer DropDownList sonst oft weiß,
+        // auch im dunklen Modus. Farben kommen beim Malen aus Design, passen also nach dem Umschalten.
+        public static void SelbstMalen(ComboBox c)
+        {
+            c.DrawMode = DrawMode.OwnerDrawFixed;
+            c.ItemHeight = Math.Max(c.ItemHeight, c.Font.Height + Design.S(4));
+            c.DrawItem += delegate(object s, DrawItemEventArgs e)
+            {
+                bool markiert = (e.State & DrawItemState.Selected) != 0 && (e.State & DrawItemState.ComboBoxEdit) == 0;
+                Color hg = markiert ? Design.AkzentHell : (Design.Dunkel ? Design.Feld : SystemColors.Window);
+                using (SolidBrush b = new SolidBrush(hg)) e.Graphics.FillRectangle(b, e.Bounds);
+                if (e.Index >= 0)
+                {
+                    string t = c.GetItemText(c.Items[e.Index]);
+                    TextRenderer.DrawText(e.Graphics, t, c.Font, new Rectangle(e.Bounds.X + Design.S(3), e.Bounds.Y, e.Bounds.Width - Design.S(3), e.Bounds.Height),
+                        Design.Tinte, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                }
+            };
         }
 
         public static void Setzen(ComboBox c, string wert)

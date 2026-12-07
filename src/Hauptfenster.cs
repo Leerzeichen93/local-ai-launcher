@@ -287,6 +287,7 @@ namespace ModellStarter
             modellListe.MultiSelect = false;
             modellListe.HideSelection = false;
             modellListe.BorderStyle = BorderStyle.None;
+            modellListe.BackColor = Design.Flaeche;   // leere Fläche unter den Modellen (auch im dunklen Modus)
             modellListe.OwnerDraw = true;
             modellListe.Font = Design.Schrift(14);
             modellListe.Columns.Add("Modell", S(300));

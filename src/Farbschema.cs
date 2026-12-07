@@ -223,14 +223,16 @@ namespace ModellStarter
         // Eingabefelder: im Dunkel-Modus dunkle Felder mit heller Schrift
         static void Eingabe(Control c)
         {
-            if (!(c is TextBoxBase || c is ComboBox || c is ListBox || c is NumericUpDown || c is UpDownBase)) return;
+            if (!(c is TextBoxBase || c is ComboBox || c is ListBox || c is NumericUpDown || c is UpDownBase || c is ListView || c is TreeView)) return;
             if (c is RichTextBox) return;   // Chat und Log haben eigene Farben
             Color b = c.BackColor;
             bool hell = b == SystemColors.Window || b.ToArgb() == Color.White.ToArgb() || b.ToArgb() == Design.Feld.ToArgb()
                 || b.ToArgb() == Design.Flaeche.ToArgb() || b.ToArgb() == Hell.Feld.ToArgb() || b.ToArgb() == Dunkel.Feld.ToArgb()
                 || b.ToArgb() == Hell.Hintergrund.ToArgb() || b.ToArgb() == Dunkel.Hintergrund.ToArgb() || b == SystemColors.Control;
             if (!hell) return;   // z. B. Kommandozeile auf Navy
-            c.BackColor = Design.Dunkel ? Design.Feld : SystemColors.Window;
+            // Listen auf Karten (z. B. Modellliste) bekommen die Kartenfarbe, damit die leere Fläche darunter nicht weiß bleibt
+            if (c is ListView || c is TreeView) c.BackColor = Design.Dunkel ? Design.Flaeche : SystemColors.Window;
+            else c.BackColor = Design.Dunkel ? Design.Feld : SystemColors.Window;
             c.ForeColor = Design.Tinte;
         }
 
