@@ -96,6 +96,7 @@ namespace ModellStarter
         public Action NeueSitzung;
         public Action LetzteSitzung;              // claude --continue im aktuellen Projekt
         public Func<string, bool> HatFruehere;    // gibt es im Projektordner schon Sitzungen?
+        public Func<bool> ServerBereit;           // ohne laufenden Server nichts automatisch starten
 
         public TerminalSeite()
         {
@@ -415,6 +416,15 @@ namespace ModellStarter
         }
 
         // anderes Projekt gewählt: dessen Sitzungen zeigen
+        // Projekt oben in der Leiste gewählt: läuft dort nichts, die letzte Unterhaltung mit ganzem Verlauf weiterführen
+        // (claude --continue). So ist man nach dem Wechsel gleich wieder mitten im Projekt.
+        void InsProjekt()
+        {
+            if (Plattform.IstLinux || ImProjekt().Count > 0 || !FruehereImProjekt()) return;
+            if (ServerBereit != null && !ServerBereit()) return;   // Knopf „Letzte Sitzung fortsetzen“ bleibt
+            if (LetzteSitzung != null) LetzteSitzung();
+        }
+
         public void ProjektGewechselt()
         {
             List<TerminalSitzung> hier = ImProjekt();
@@ -454,7 +464,7 @@ namespace ModellStarter
                 Knopf k = new Knopf(ClaudeSitzungen.Kurz(Name(pfad), 24) + (n > 0 ? "  · " + n : ""), i == 0 && pr.Length > 0 ? KnopfArt.Primaer : KnopfArt.Sekundaer);
                 k.Margin = new Padding(0, 0, S(8), S(4));
                 new ToolTip().SetToolTip(k, pfad + (n > 0 ? "\n" + n + (n == 1 ? " laufende Sitzung" : " laufende Sitzungen") : ""));
-                k.Click += delegate { if (ProjektWaehlen != null && !PfadGleich(pfad, AktuellesProjekt)) ProjektWaehlen(pfad); };
+                k.Click += delegate { if (ProjektWaehlen != null && !PfadGleich(pfad, AktuellesProjekt)) { ProjektWaehlen(pfad); InsProjekt(); } };
                 projektLeiste.Controls.Add(k);
             }
             if (reihe.Count > sichtbar)
@@ -468,7 +478,7 @@ namespace ModellStarter
                     string pfad = reihe[i];
                     ToolStripMenuItem e = new ToolStripMenuItem(Name(pfad));
                     e.ToolTipText = pfad;
-                    e.Click += delegate { if (ProjektWaehlen != null) ProjektWaehlen(pfad); };
+                    e.Click += delegate { if (ProjektWaehlen != null) { ProjektWaehlen(pfad); InsProjekt(); } };
                     m.Items.Add(e);
                 }
                 weitere.Click += delegate { m.Show(weitere, new Point(0, weitere.Height)); };

@@ -385,6 +385,7 @@ namespace ModellStarter
             terminalSeite.ProjektWaehlen = delegate(string pfad) { projektKarte.Wechseln(pfad); };
             terminalSeite.NeuesProjekt = delegate { projektKarte.NeuesProjekt(); };
             terminalSeite.NeueSitzung = delegate { ClaudeCodeStarten(); };
+            terminalSeite.ServerBereit = delegate { return server.Status == ServerStatus.Bereit; };
             terminalSeite.LetzteSitzung = delegate { ClaudeCodeStarten(null, "--continue", "Letzte Sitzung"); };
             terminalSeite.HatFruehere = delegate(string ordner)
             {
