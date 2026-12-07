@@ -3,6 +3,8 @@
 //   Der Dunkel-Modus nimmt dieselben Farbtöne: Navy-Flächen statt Weiß, helle Schrift, Akzent bleibt.
 //   Umschalten geht sofort: alle offenen Fenster werden umgefärbt (Steuerelemente, Tabellen, Text in
 //   Chat und Log). Gemalte Bausteine lesen ihre Farben ohnehin beim Malen aus Design.
+//   Standard ist „Wie Windows“: der Starter folgt der Windows-Einstellung „App-Modus“ (hell/dunkel),
+//   auch während er läuft. Fest hell oder dunkel lässt sich im Reiter „Hilfe“ unter „Darstellung“ wählen.
 
 using System;
 using System.Collections.Generic;
@@ -58,7 +60,64 @@ namespace ModellStarter
             Design.AkzentHell = p.AkzentHell; Design.AkzentLinie = p.AkzentLinie; Design.Ok = p.Ok; Design.Warnung = p.Warnung; Design.Schlecht = p.Schlecht;
         }
 
+        // ---------------------------------------------------------------- Modus: system, hell, dunkel
+
+        public static string Modus = "system";
+        public static event EventHandler ModusGeaendert;
+
+        // zustand.ini: farbschema=system|hell|dunkel (fehlt der Eintrag: system)
+        public static string ModusAusText(string s)
+        {
+            return s == "hell" || s == "dunkel" ? s : "system";
+        }
+
+        // Windows-Einstellung „Standard-App-Modus“: AppsUseLightTheme = 0 heißt dunkel
+        public static bool SystemDunkel()
+        {
+            if (Plattform.IstLinux) return false;
+            try
+            {
+                using (Microsoft.Win32.RegistryKey r = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
+                    @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
+                {
+                    object v = r == null ? null : r.GetValue("AppsUseLightTheme");
+                    return v is int && (int)v == 0;
+                }
+            }
+            catch { return false; }
+        }
+
+        static bool SollDunkel(string modus)
+        {
+            return modus == "dunkel" || (modus == "system" && SystemDunkel());
+        }
+
         // Beim Programmstart, bevor Fenster gebaut werden
+        public static void Starten(string modus)
+        {
+            Modus = ModusAusText(modus);
+            Setzen(SollDunkel(Modus));
+            if (Plattform.IstLinux) return;
+            // Windows meldet geänderte Einstellungen; bei „Wie Windows“ sofort mitziehen
+            Microsoft.Win32.SystemEvents.UserPreferenceChanged += delegate(object s, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+            {
+                if (Modus != "system") return;
+                if (e.Category != Microsoft.Win32.UserPreferenceCategory.General && e.Category != Microsoft.Win32.UserPreferenceCategory.VisualStyle
+                    && e.Category != Microsoft.Win32.UserPreferenceCategory.Color) return;
+                Form f = Application.OpenForms.Count > 0 ? Application.OpenForms[0] : null;
+                if (f == null || !f.IsHandleCreated) return;
+                try { f.BeginInvoke((MethodInvoker)delegate { if (Modus == "system") Umschalten(SystemDunkel()); }); } catch { }
+            };
+        }
+
+        // Auswahl im Reiter „Hilfe“
+        public static void ModusWaehlen(string modus)
+        {
+            Modus = ModusAusText(modus);
+            Umschalten(SollDunkel(Modus));
+            if (ModusGeaendert != null) ModusGeaendert(null, EventArgs.Empty);
+        }
+
         public static void Setzen(bool dunkel)
         {
             Design.Dunkel = dunkel;

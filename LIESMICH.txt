@@ -1,5 +1,18 @@
-Modell-Starter (Version 1.9.1)
+Modell-Starter (Version 1.9.2)
 =======================================
+
+Neu in 1.9.2: Gedanken in Claude Code lesbar, Hell/Dunkel wie Windows
+
+- Reiter "Claude Code": neuer Schalter "Gedanken des Modells immer
+  anzeigen" (Standard an). Dann stehen die Gedanken des Modells mit
+  einem Zeichen davor direkt im Verlauf über jeder Antwort.
+  Ist er aus, zeigt Claude Code nur "Thought for ..." und Strg+O klappt
+  die Gedanken auf. Der Starter trägt dazu showThinkingSummaries und
+  verbose in die settings.json im Datenordner von Claude Code ein, alle
+  anderen Einträge dort bleiben. Gilt ab der nächsten Sitzung.
+- Hell und dunkel richten sich jetzt nach Windows (App-Modus) und
+  wechseln sofort mit. Der Knopf unten in der Fußzeile ist weg; fest
+  hell oder dunkel geht im Reiter "Hilfe" ganz unten unter "Darstellung".
 
 Neu in 1.9.1: PDF in Markdown umwandeln lässt sich pausieren
 

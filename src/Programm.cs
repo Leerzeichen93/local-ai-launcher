@@ -44,15 +44,18 @@ namespace ModellStarter
                     "Modell-Starter", MessageBoxButtons.OK, MessageBoxIcon.Error);
             };
 
-            // Farbschema (hell/dunkel) vor dem Aufbau der Fenster setzen
+            // Farbschema vor dem Aufbau der Fenster setzen: „Wie Windows“ (Standard), hell oder dunkel
+            // (der alte Eintrag design= aus 1.9 zählt nicht mehr, damit der Starter jetzt Windows folgt)
+            string farbe = "system";
             try
             {
                 string zustand = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "zustand.ini");
                 System.Collections.Generic.Dictionary<string, string> w = IniDatei.Lesen(zustand);
                 string d;
-                Farbschema.Setzen(w.TryGetValue("design", out d) && d == "dunkel");
+                if (w.TryGetValue("farbschema", out d)) farbe = d;
             }
             catch { }
+            try { Farbschema.Starten(farbe); } catch { Farbschema.Setzen(false); }
             Farbschema.Beobachten();
 
             Application.Run(new Hauptfenster(Konfiguration.Laden()));

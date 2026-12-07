@@ -6,6 +6,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Text;
+using System.Web.Script.Serialization;
 
 namespace ModellStarter
 {
@@ -87,6 +89,67 @@ namespace ModellStarter
             // (cmd.exe bekommt eine eigene neue Konsole; deren Fenster findet der Reiter „Terminal“ über die Konsole selbst)
             if (eingebettet) return Konsolenwahl.Starten(psi, 5000);
             return Process.Start(psi);
+        }
+
+        // Gedanken des Modells sichtbar machen: settings.json im Datenordner von Claude Code.
+        //   showThinkingSummaries = true: Claude Code zeigt den Text der Gedanken (seit 2.1.89 sonst nur „Thought for …“).
+        //   verbose = true: Gedanken stehen immer im Verlauf; false: eingeklappt, Strg+O klappt sie auf.
+        // Andere Einträge der Datei bleiben erhalten. Ist die Datei kaputt, wird sie nicht angefasst.
+        public static void GedankenEinstellen(Konfiguration k, bool immer)
+        {
+            try
+            {
+                Directory.CreateDirectory(k.ClaudeDaten);
+                string datei = Path.Combine(k.ClaudeDaten, "settings.json");
+                JavaScriptSerializer js = new JavaScriptSerializer();
+                Dictionary<string, object> w = new Dictionary<string, object>();
+                if (File.Exists(datei))
+                {
+                    string text = File.ReadAllText(datei, Encoding.UTF8).Trim();
+                    if (text.Length > 0)
+                    {
+                        w = js.Deserialize<Dictionary<string, object>>(text);
+                        if (w == null) return;
+                    }
+                }
+                object alt;
+                bool gleich = w.TryGetValue("showThinkingSummaries", out alt) && alt is bool && (bool)alt
+                    && w.TryGetValue("verbose", out alt) && alt is bool && (bool)alt == immer;
+                if (gleich) return;
+                w["showThinkingSummaries"] = true;
+                w["verbose"] = immer;
+                File.WriteAllText(datei, JsonSchoen(js.Serialize(w)), new UTF8Encoding(false));
+            }
+            catch { }
+        }
+
+        // einfache Einrückung, damit die Datei im Editor lesbar bleibt
+        static string JsonSchoen(string json)
+        {
+            StringBuilder sb = new StringBuilder();
+            int tiefe = 0;
+            bool inText = false;
+            for (int i = 0; i < json.Length; i++)
+            {
+                char c = json[i];
+                if (inText)
+                {
+                    sb.Append(c);
+                    if (c == '\\' && i + 1 < json.Length) { sb.Append(json[++i]); continue; }
+                    if (c == '"') inText = false;
+                    continue;
+                }
+                switch (c)
+                {
+                    case '"': inText = true; sb.Append(c); break;
+                    case '{': case '[': sb.Append(c).Append('\n').Append(' ', ++tiefe * 2); break;
+                    case '}': case ']': sb.Append('\n').Append(' ', --tiefe * 2).Append(c); break;
+                    case ',': sb.Append(c).Append('\n').Append(' ', tiefe * 2); break;
+                    case ':': sb.Append(": "); break;
+                    default: sb.Append(c); break;
+                }
+            }
+            return sb.ToString() + "\n";
         }
 
         static KeyValuePair<string, string> Paar(string a, string b) { return new KeyValuePair<string, string>(a, b); }

@@ -16,7 +16,7 @@ namespace ModellStarter
 {
     class Hauptfenster : Form
     {
-        public const string Version = "1.9.1";
+        public const string Version = "1.9.2";
 
         readonly Konfiguration konfig;
         readonly ServerSteuerung server = new ServerSteuerung();
@@ -417,7 +417,7 @@ namespace ModellStarter
         ChatSeite chatSeite;
         TerminalSeite terminalSeite;
         SitzungsKarte sitzungsKarte;
-        Schalter eingebettetSchalter;
+        Schalter eingebettetSchalter, gedankenSchalter;
         Label infoFreigaben;
 
         Control BaueClaudeSeite()
@@ -466,6 +466,12 @@ namespace ModellStarter
             eingebettetSchalter.Visible = !Plattform.IstLinux;
             eingebettetSchalter.CheckedChanged += delegate { ZustandSpeichern(); };
             werte.Inhalt.Controls.Add(eingebettetSchalter);
+            // Gedanken des Modells: an = immer mitlesen (verbose), aus = eingeklappt, Strg+O klappt auf
+            gedankenSchalter = new Schalter("Gedanken des Modells immer anzeigen (sonst mit Strg+O aufklappen)");
+            gedankenSchalter.Margin = new Padding(0, S(10), 0, 0);
+            gedankenSchalter.Checked = true;
+            gedankenSchalter.CheckedChanged += delegate { ZustandSpeichern(); };
+            werte.Inhalt.Controls.Add(gedankenSchalter);
             Knopf starten = new Knopf("Neue Sitzung starten", KnopfArt.Primaer);
             starten.Margin = new Padding(0, S(16), 0, 0);
             starten.Click += delegate { ClaudeCodeStarten(); };
@@ -584,11 +590,10 @@ namespace ModellStarter
             fuss.Height = S(76);
             fuss.BackColor = Design.Navy;
             fuss.Padding = new Padding(S(32), S(14), S(32), S(14));
-            fuss.ColumnCount = 5;
+            fuss.ColumnCount = 4;
             fuss.RowCount = 1;
             fuss.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             fuss.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            fuss.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             fuss.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             fuss.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             fuss.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -619,22 +624,12 @@ namespace ModellStarter
             kopieren.Click += delegate { if (kommandozeileFeld.Text.Length > 0) Clipboard.SetText(kommandozeileFeld.Text); };
             fuss.Controls.Add(kopieren, 2, 0);
 
-            // Hell/Dunkel umschalten (sofort, ohne Neustart)
-            Knopf modus = new Knopf(Design.Dunkel ? "Heller Modus" : "Dunkler Modus", KnopfArt.AufNavy);
-            modus.Margin = new Padding(0, 0, S(16), 0);
-            modus.Anchor = AnchorStyles.Left;
-            modus.Click += delegate
-            {
-                Farbschema.Umschalten(!Design.Dunkel);
-                modus.Text = Design.Dunkel ? "Heller Modus" : "Dunkler Modus";
-                ZustandSpeichern();
-            };
-            new ToolTip().SetToolTip(modus, "Zwischen hellem und dunklem Farbschema wechseln");
-            fuss.Controls.Add(modus, 3, 0);
+            // Hell/Dunkel folgt Windows; fest wählen geht im Reiter „Hilfe“ unter „Darstellung“
+            Farbschema.ModusGeaendert += delegate { ZustandSpeichern(); };
 
             Label version = Design.Text("Version " + Version, 13, Farbschema.NebentextAufNavy, false);
             version.Anchor = AnchorStyles.Right;
-            fuss.Controls.Add(version, 4, 0);
+            fuss.Controls.Add(version, 3, 0);
             return fuss;
         }
 
@@ -1106,6 +1101,7 @@ namespace ModellStarter
                 if (!server.Laeuft) ClaudeStarter.Token = StrataGewaehlt && strataFeld.Einstellungen.AktiverSchluessel != null ? strataFeld.Einstellungen.AktiverSchluessel : "local";
                 Gedaechtnis.VorStart(konfig, server.Laeuft ? server.ModellName : (StrataGewaehlt ? strataFeld.Einstellungen.Name : (aktuellesModell != null ? aktuellesModell.Name : "")), kontext);
                 bool einbetten = eingebettetSchalter != null && eingebettetSchalter.Checked && terminalSeite.Moeglich;
+                ClaudeStarter.GedankenEinstellen(konfig, gedankenSchalter == null || gedankenSchalter.Checked);
                 Process p = ClaudeStarter.Starten(konfig, ordner, port, kontext, zusatz, einbetten);
                 if (einbetten && p != null)
                 {
@@ -1260,6 +1256,7 @@ namespace ModellStarter
             if (w.TryGetValue("modell", out s)) zustandModell = s;
             if (w.TryGetValue("engine", out s) && s == "strata") zustandEngine = "strata";
             if (eingebettetSchalter != null && w.TryGetValue("claude_eingebettet", out s)) eingebettetSchalter.Checked = s == "ja" && !Plattform.IstLinux;
+            if (gedankenSchalter != null && w.TryGetValue("claude_gedanken", out s)) gedankenSchalter.Checked = s != "nein";
             Wahl.Setzen(engineWahl, zustandEngine);
             zustandGeladen = true;
             EngineAnzeigen();
@@ -1276,7 +1273,8 @@ namespace ModellStarter
                     + "projektordner=" + projektFeld.Text.Trim() + "\r\n"
                     + "engine=" + (StrataGewaehlt ? "strata" : "llama") + "\r\n"
                     + "claude_eingebettet=" + (eingebettetSchalter != null && eingebettetSchalter.Checked ? "ja" : "nein") + "\r\n"
-                    + "design=" + (Design.Dunkel ? "dunkel" : "hell") + "\r\n",
+                    + "claude_gedanken=" + (gedankenSchalter == null || gedankenSchalter.Checked ? "ja" : "nein") + "\r\n"
+                    + "farbschema=" + Farbschema.Modus + "\r\n",
                     new UTF8Encoding(false));
             }
             catch { }
