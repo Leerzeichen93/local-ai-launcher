@@ -168,7 +168,15 @@ namespace ModellStarter
         // Versionsnummer des llama-server im Ordner (0 = unbekannt oder nicht vorhanden)
         public static int InstallierteNummer(string ordner, out string text)
         {
+            string commit;
+            return InstallierteNummer(ordner, out text, out commit);
+        }
+
+        // commit: Kurzkennung des Quellstands aus „version: 1.1.1-dev (abc1234)“, sonst ""
+        public static int InstallierteNummer(string ordner, out string text, out string commit)
+        {
             text = "";
+            commit = "";
             string exe = Path.Combine(ordner ?? "", Plattform.LlamaServer);
             if (!File.Exists(exe)) { text = "nicht installiert"; return 0; }
             string aus;
@@ -185,8 +193,28 @@ namespace ModellStarter
             }
             // andere Schreibweise (z. B. 1.1.1): so anzeigen, verglichen wird dann über das Dateidatum
             Match v = Regex.Match(aus, @"version:\s*([^\s]+)(\s*\(([0-9a-f]+)\))?", RegexOptions.IgnoreCase);
+            if (v.Success && v.Groups[3].Success) commit = v.Groups[3].Value;
             text = (v.Success ? "Version " + v.Groups[1].Value : "vorhanden") + " vom " + ExeDatum(ordner).ToLocalTime().ToString("dd.MM.yyyy");
             return 0;
+        }
+
+        // Neuere llama-server melden statt der Build-Nummer z. B. „1.1.1-dev (abc1234)“. Dann fragt der Starter GitHub,
+        // wie viele Änderungen der neueste Build weiter ist: >0 = neuer, 0 = gleich, -1 = installiert ist neuer, null = unbekannt
+        public static int? AenderungenSeit(string commit, string tag)
+        {
+            if (string.IsNullOrEmpty(commit) || string.IsNullOrEmpty(tag) || !Regex.IsMatch(commit, "^[0-9a-f]{6,40}$")) return null;
+            try
+            {
+                string json = Netz.TextLaden("https://api.github.com/repos/ggml-org/llama.cpp/compare/" + commit + "..." + tag);
+                Dictionary<string, object> d = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.DeserializeObject(json) as Dictionary<string, object>;
+                if (d == null) return null;
+                string st = d.ContainsKey("status") ? d["status"] as string : null;
+                if (st == "identical") return 0;
+                if (st == "behind") return -1;
+                if ((st == "ahead" || st == "diverged") && d.ContainsKey("ahead_by") && d["ahead_by"] is int) return (int)d["ahead_by"];
+            }
+            catch { }
+            return null;
         }
 
         public static DateTime ExeDatum(string ordner)
@@ -307,7 +335,8 @@ namespace ModellStarter
                     laden.Add(wahl);
                     string cuda = Regex.Match(wahl, @"cuda-([\d.]+)-x64").Groups[1].Value;
                     foreach (string n in r.Dateien.Keys)
-                        if (n.StartsWith("cudart-", StringComparison.OrdinalIgnoreCase) && n.Contains("cuda-" + cuda + "-x64")) laden.Add(n);
+                        if (n.StartsWith("cudart-", StringComparison.OrdinalIgnoreCase) && n.IndexOf("-win-cuda-" + cuda + "-x64", StringComparison.OrdinalIgnoreCase) >= 0
+                            && n.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) laden.Add(n);   // nicht die Ubuntu-Datei (.tar.gz)
                 }
             }
             else
@@ -601,6 +630,7 @@ namespace ModellStarter
 
         LlamaRelease release;
         int llamaNummer;
+        int? llamaAbstand;            // Änderungen zwischen installiertem Stand und neuestem Build (null = unbekannt)
         string llamaVariante = "", cudaVorher = "", claudeVersion = "", claudeNeueste = "";
         bool laeuft;
 
@@ -891,11 +921,13 @@ namespace ModellStarter
             Thread th = new Thread(delegate()
             {
                 string lText; string cv = "";
-                int ln = LlamaUpdate.InstallierteNummer(lOrdner, out lText);
+                string lCommit;
+                int ln = LlamaUpdate.InstallierteNummer(lOrdner, out lText, out lCommit);
                 string cuda;
                 string lv = LlamaUpdate.VarianteImOrdner(lOrdner, out cuda);
                 LlamaRelease rel = null; string relFehler = null;
                 try { rel = LlamaUpdate.Neueste(); } catch (Exception ex) { relFehler = ex.Message; }
+                int? abstand = rel != null && ln == 0 ? LlamaUpdate.AenderungenSeit(lCommit, rel.Tag) : null;
                 try { cv = ClaudeUpdate.Version(cExe); } catch { }
                 string cn = ""; string cFehler = null;
                 try { cn = ClaudeUpdate.Neueste(); } catch (Exception ex) { cFehler = ex.Message; }
@@ -905,10 +937,10 @@ namespace ModellStarter
                 {
                     starterNeueste = sn;
                     starterNeu.Text = sn.Length > 0 ? sn + (StarterNeuer ? " · neu" : ClaudeUpdate.Vergleichen(sn, Hauptfenster.Version) == 0 ? " · aktuell" : " · installiert ist neuer") : "nicht abrufbar (" + sFehler + ")";
-                    release = rel; llamaNummer = ln; llamaVariante = lv; cudaVorher = cuda;
+                    release = rel; llamaNummer = ln; llamaVariante = lv; cudaVorher = cuda; llamaAbstand = abstand;
                     claudeVersion = cv; claudeNeueste = cn;
                     llamaInstalliert.Text = lText + (lv.Length > 0 ? " · " + LlamaUpdate.VarianteText(lv) + (lv == "cuda" && cuda.Length > 0 ? " " + cuda : "") : "");
-                    llamaNeu.Text = rel != null ? rel.Tag : "nicht abrufbar (" + relFehler + ")";
+                    llamaNeu.Text = rel != null ? LlamaNeuText() : "nicht abrufbar (" + relFehler + ")";
                     claudeInstalliert.Text = cv.Length > 0 ? cv + (ClaudeUpdate.IstNpm(cExe) ? " · über npm installiert" : "") : (File.Exists(cExe) ? "vorhanden, Version unbekannt" : "nicht installiert");
                     claudeNeu.Text = cn.Length > 0 ? cn : "nicht abrufbar (" + cFehler + ")";
                     Sperren(false);
@@ -930,12 +962,26 @@ namespace ModellStarter
             return exe;
         }
 
+        // „b13046 vom 07.12.2026 · 12 Änderungen neuer“: macht Neueste und Installiert vergleichbar,
+        // auch wenn llama-server keine Build-Nummer meldet
+        string LlamaNeuText()
+        {
+            string t = release.Tag + (release.Datum > DateTime.MinValue.AddDays(1) ? " vom " + release.Datum.ToLocalTime().ToString("dd.MM.yyyy") : "");
+            if (release.Nummer > 0 && llamaNummer > 0)
+                return t + (release.Nummer > llamaNummer ? " · " + (release.Nummer - llamaNummer) + " Builds neuer" : release.Nummer == llamaNummer ? " · aktuell" : " · installiert ist neuer");
+            if (llamaAbstand.HasValue)
+                return t + (llamaAbstand.Value > 0 ? " · " + llamaAbstand.Value + " Änderungen neuer als installiert" : llamaAbstand.Value == 0 ? " · aktuell" : " · installiert ist neuer");
+            if (llamaInstalliert.Text.StartsWith("nicht")) return t;
+            return t + (LlamaNeuer ? " · neuer (nach Datum)" : " · wohl aktuell (nach Datum)");
+        }
+
         bool LlamaNeuer
         {
             get
             {
                 if (release == null) return false;
                 if (release.Nummer > 0 && llamaNummer > 0) return release.Nummer > llamaNummer;
+                if (llamaAbstand.HasValue) return llamaAbstand.Value > 0;
                 // Versionsnummer nicht lesbar: neuer, wenn deutlich nach dem eigenen llama-server erschienen
                 DateTime eigen = LlamaUpdate.ExeDatum(konfig.Absolut(llamaOrdner.Text.Trim()));
                 return eigen > DateTime.MinValue.AddDays(1) && release.Datum > eigen.AddHours(12);
