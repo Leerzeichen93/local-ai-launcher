@@ -695,6 +695,11 @@ namespace ModellStarter
         void MitleseTextUebernehmen()
         {
             if (mitleseText.IsEmpty) return;
+            // Ruhig mitscrollen: während des Anhängens nicht zeichnen, danach genau ans Ende
+            // (letzte Zeile ganz sichtbar). Hat man hochgescrollt, bleibt die Ansicht stehen.
+            bool unten = AmEnde();
+            Point pos = BildlaufLesen();
+            Neuzeichnen(false);
             KeyValuePair<int, string> stueck;
             StringBuilder block = new StringBuilder();
             int art = letzteArt;
@@ -720,16 +725,79 @@ namespace ModellStarter
             }
             if (block.Length > 0) Anhaengen(block.ToString(), art == 1 ? Design.Gedaempft : Design.Tinte, null);
             letzteArt = art;
-            if (mitlesen.TextLength > 2000000) { mitlesen.Select(0, mitlesen.TextLength / 2); mitlesen.SelectedText = ""; }
-            mitlesen.SelectionStart = mitlesen.TextLength;
-            mitlesen.ScrollToCaret();
+            if (mitlesen.TextLength > 2000000) { mitlesen.Select(0, mitlesen.TextLength / 2); mitlesen.SelectedText = ""; unten = true; }
+            BildlaufAbschliessen(unten, pos);
         }
 
         void MitleseHinweis(string text)
         {
+            bool unten = AmEnde();
+            Point pos = BildlaufLesen();
+            Neuzeichnen(false);
             Anhaengen("\n" + text + "\n", Design.Gedaempft, Design.SchriftHalbfett(13));
+            BildlaufAbschliessen(unten, pos);
+        }
+
+        // ---------------------------------------------------------------- Bildlauf (Windows: ohne Springen)
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, ref Point l);
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        struct ScrollInfo { public uint cbSize, fMask; public int nMin, nMax; public uint nPage; public int nPos, nTrackPos; }
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern bool GetScrollInfo(IntPtr h, int bar, ref ScrollInfo si);
+        const int WM_SETREDRAW = 0x000B, WM_VSCROLL = 0x0115, SB_BOTTOM = 7, EM_GETSCROLLPOS = 0x0400 + 221, EM_SETSCROLLPOS = 0x0400 + 222;
+
+        bool Fensterbildlauf { get { return !Plattform.IstLinux && mitlesen.IsHandleCreated; } }
+
+        void Neuzeichnen(bool an)
+        {
+            if (!Fensterbildlauf) return;
+            try { SendMessage(mitlesen.Handle, WM_SETREDRAW, (IntPtr)(an ? 1 : 0), IntPtr.Zero); } catch { }
+            if (an) mitlesen.Invalidate();
+        }
+
+        Point BildlaufLesen()
+        {
+            Point p = Point.Empty;
+            if (Fensterbildlauf) try { SendMessage(mitlesen.Handle, EM_GETSCROLLPOS, IntPtr.Zero, ref p); } catch { }
+            return p;
+        }
+
+        // Ist das Ende sichtbar (mit etwas Spielraum)? Nur dann läuft die Anzeige mit.
+        bool AmEnde()
+        {
+            if (!Fensterbildlauf) return true;
+            try
+            {
+                ScrollInfo si = new ScrollInfo();
+                si.cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf(typeof(ScrollInfo));
+                si.fMask = 0x17;   // SIF_ALL
+                if (!GetScrollInfo(mitlesen.Handle, 1, ref si)) return true;
+                if (si.nMax <= (int)si.nPage) return true;
+                return si.nPos + (int)si.nPage >= si.nMax - S(80);
+            }
+            catch { return true; }
+        }
+
+        void NachUnten()
+        {
+            // SB_BOTTOM legt das Textende bündig an den unteren Rand; ScrollToCaret ließ
+            // die letzte Zeile halb abgeschnitten und sprang bei jedem Stück.
+            if (Fensterbildlauf)
+                try { SendMessage(mitlesen.Handle, WM_VSCROLL, (IntPtr)SB_BOTTOM, IntPtr.Zero); return; } catch { }
             mitlesen.SelectionStart = mitlesen.TextLength;
             mitlesen.ScrollToCaret();
+        }
+
+        void BildlaufAbschliessen(bool unten, Point pos)
+        {
+            if (unten) NachUnten();
+            else if (Fensterbildlauf) try { SendMessage(mitlesen.Handle, EM_SETSCROLLPOS, IntPtr.Zero, ref pos); } catch { }
+            Neuzeichnen(true);
+            if (unten) NachUnten();
         }
 
         // ================================================================ Serie
