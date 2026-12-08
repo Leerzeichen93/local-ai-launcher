@@ -681,14 +681,22 @@ namespace ModellStarter
             Anhaengen("\n" + text + "\n", Design.AkzentText, Design.SchriftHalbfett(14));
         }
 
+        // Erst anhängen, dann genau diesen Abschnitt einfärben. Nur die Farbe an der Einfügemarke
+        // zu setzen reicht nicht immer: bei Zeichen wie ✓ wechselt das Textfeld die Schrift und
+        // fiel dabei auf Schwarz zurück (im dunklen Modus unlesbar).
         void Anhaengen(string text, Color farbe, Font schrift)
         {
-            mitlesen.SelectionStart = mitlesen.TextLength;
-            mitlesen.SelectionLength = 0;
-            mitlesen.SelectionColor = farbe;
-            mitlesen.SelectionFont = schrift ?? mitlesen.Font;
+            int start = mitlesen.TextLength;
+            mitlesen.Select(start, 0);
             mitlesen.AppendText(text);
+            mitlesen.Select(start, mitlesen.TextLength - start);
+            mitlesen.SelectionFont = schrift ?? mitlesen.Font;
+            mitlesen.SelectionColor = farbe;
+            mitlesen.Select(mitlesen.TextLength, 0);
         }
+
+        // Nebentext (Denken, Hinweise): im dunklen Modus heller als „Gedämpft“, sonst wie bisher
+        static Color Leise { get { return Design.Dunkel ? Design.Tinte2 : Design.Gedaempft; } }
 
         int letzteArt;
 
@@ -708,7 +716,7 @@ namespace ModellStarter
             {
                 if (stueck.Key == 3)
                 {
-                    if (block.Length > 0) { Anhaengen(block.ToString(), art == 1 ? Design.Gedaempft : Design.Tinte, null); block.Length = 0; }
+                    if (block.Length > 0) { Anhaengen(block.ToString(), art == 1 ? Leise : Design.Tinte, null); block.Length = 0; }
                     bool urteil = stueck.Value.StartsWith("✓") || stueck.Value.StartsWith("✗") || stueck.Value.StartsWith("⚠");
                     Anhaengen("\n" + stueck.Value + "\n", urteil ? (stueck.Value.StartsWith("✓") ? Design.Ok : stueck.Value.StartsWith("⚠") ? Design.Warnung : Design.Schlecht) : Design.AkzentText,
                         Design.SchriftHalbfett(urteil ? 13 : 14));
@@ -717,13 +725,13 @@ namespace ModellStarter
                 }
                 if (stueck.Key != art)
                 {
-                    if (block.Length > 0) { Anhaengen(block.ToString(), art == 1 ? Design.Gedaempft : Design.Tinte, null); block.Length = 0; }
+                    if (block.Length > 0) { Anhaengen(block.ToString(), art == 1 ? Leise : Design.Tinte, null); block.Length = 0; }
                     art = stueck.Key;
                     MitleseKopf(art == 1 ? "Denken" : "Antwort");
                 }
                 block.Append(stueck.Value);
             }
-            if (block.Length > 0) Anhaengen(block.ToString(), art == 1 ? Design.Gedaempft : Design.Tinte, null);
+            if (block.Length > 0) Anhaengen(block.ToString(), art == 1 ? Leise : Design.Tinte, null);
             letzteArt = art;
             if (mitlesen.TextLength > 2000000) { mitlesen.Select(0, mitlesen.TextLength / 2); mitlesen.SelectedText = ""; unten = true; }
             BildlaufAbschliessen(unten, pos);
@@ -734,7 +742,7 @@ namespace ModellStarter
             bool unten = AmEnde();
             Point pos = BildlaufLesen();
             Neuzeichnen(false);
-            Anhaengen("\n" + text + "\n", Design.Gedaempft, Design.SchriftHalbfett(13));
+            Anhaengen("\n" + text + "\n", Leise, Design.SchriftHalbfett(13));
             BildlaufAbschliessen(unten, pos);
         }
 
