@@ -83,8 +83,134 @@ namespace ModellStarter
             reihe.Controls.Add(neu);
             reihe.Controls.Add(hinzu);
             reihe.Controls.Add(oeffnen);
+            Knopf export = new Knopf("Als ZIP exportieren …", KnopfArt.Sekundaer);
+            export.Margin = new Padding(S(16), 0, S(8), S(4));
+            export.Click += delegate { Exportieren(); };
+            new ToolTip().SetToolTip(export, "Packt den Projektordner und die Claude-Code-Sitzungen des Projekts in eine ZIP-Datei, zum Mitnehmen auf einen anderen PC.");
+            Knopf import = new Knopf("ZIP importieren …", KnopfArt.Sekundaer);
+            import.Margin = new Padding(0, 0, 0, S(4));
+            import.Click += delegate { Importieren(); };
+            new ToolTip().SetToolTip(import, "Holt ein exportiertes Projekt mit seinen Sitzungen herein. Danach geht es mit „Letzte Sitzung fortsetzen“ weiter, wo du auf dem anderen PC aufgehört hast.");
             reihe.Controls.Add(weg);
+            reihe.Controls.Add(export);
+            reihe.Controls.Add(import);
+            umzugKnoepfe = new Knopf[] { export, import };
             Inhalt.Controls.Add(reihe);
+        }
+
+        // ---------------------------------------------------------------- Export und Import (ProjektUmzug.cs)
+
+        Knopf[] umzugKnoepfe;
+        bool umzugLaeuft;
+
+        void Umzug(string titel, Func<Action<string>, string> arbeit, Action<string> danach)
+        {
+            if (umzugLaeuft) return;
+            umzugLaeuft = true;
+            foreach (Knopf k in umzugKnoepfe) k.Enabled = false;
+            Cursor = Cursors.WaitCursor;
+            Action<string> status = delegate(string t)
+            {
+                try { BeginInvoke(new Action(delegate { info.Text = t; })); } catch { }
+            };
+            status(titel + " …");
+            System.Threading.Thread th = new System.Threading.Thread(delegate()
+            {
+                string ergebnis = null, fehler = null;
+                try { ergebnis = arbeit(status); }
+                catch (Exception ex) { fehler = ex.Message; }
+                try
+                {
+                    BeginInvoke(new Action(delegate
+                    {
+                        umzugLaeuft = false;
+                        foreach (Knopf k in umzugKnoepfe) k.Enabled = true;
+                        Cursor = Cursors.Default;
+                        InfoZeigen();
+                        if (fehler != null)
+                            Hinweisfenster.Show(FindForm(), titel + " ging nicht:\n" + fehler, titel, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        else if (danach != null) danach(ergebnis);
+                    }));
+                }
+                catch { }
+            });
+            th.IsBackground = true;
+            th.Start();
+        }
+
+        void Exportieren()
+        {
+            if (ordner.Length == 0 || !Directory.Exists(ordner))
+            {
+                Hinweisfenster.Show(FindForm(), "Bitte zuerst ein Projekt wählen, dessen Ordner vorhanden ist.", "Projekt exportieren", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            string quelle = ordner;
+            using (SaveFileDialog d = new SaveFileDialog())
+            {
+                d.Title = "Projekt „" + Name(quelle) + "“ exportieren";
+                d.Filter = "ZIP-Datei (*.zip)|*.zip";
+                d.FileName = Name(quelle) + "-" + DateTime.Now.ToString("yyyy-MM-dd") + ".zip";
+                d.InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                d.OverwritePrompt = true;
+                if (d.ShowDialog(FindForm()) != DialogResult.OK) return;
+                string zip = d.FileName;
+                Umzug("Projekt exportieren", delegate(Action<string> st) { return ProjektUmzug.Exportieren(konfig, quelle, zip, st); },
+                    delegate(string t)
+                    {
+                        Hinweisfenster.Show(FindForm(), t + "\n\nAuf dem anderen PC: Reiter „Claude Code“, Karte „Projekt“, „ZIP importieren …“.\n"
+                            + "Tipp: Claude Code im Projekt vorher beenden, sonst fehlt die letzte Antwort.", "Projekt exportieren", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    });
+            }
+        }
+
+        void Importieren()
+        {
+            string zip;
+            using (OpenFileDialog d = new OpenFileDialog())
+            {
+                d.Title = "Exportiertes Projekt importieren";
+                d.Filter = "ZIP-Datei (*.zip)|*.zip|Alle Dateien (*.*)|*.*";
+                if (d.ShowDialog(FindForm()) != DialogResult.OK) return;
+                zip = d.FileName;
+            }
+            ImportInfo info2;
+            try { info2 = ProjektUmzug.Ansehen(zip); }
+            catch (Exception ex) { Hinweisfenster.Show(FindForm(), "Die Datei lässt sich nicht importieren:\n" + ex.Message, "Projekt importieren", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+
+            // Ziel: gleicher Ordner wie auf dem anderen PC, wenn es ihn hier gibt; sonst im Projekte-Ordner
+            string ziel = info2.AlterPfad.Length > 0 && Directory.Exists(info2.AlterPfad) ? info2.AlterPfad : Path.Combine(konfig.ProjekteOrdner, info2.Name);
+            string kopf = "„" + info2.Name + "“" + (info2.Exportiert.Length > 0 ? ", exportiert " + info2.Exportiert : "")
+                + ", " + (info2.Sitzungen == 1 ? "1 Sitzung" : info2.Sitzungen + " Sitzungen") + ".\n\n";
+            if (Directory.Exists(ziel) && Directory.GetFileSystemEntries(ziel).Length > 0)
+            {
+                DialogResult r = Hinweisfenster.Show(FindForm(), kopf + "Den Ordner gibt es hier schon:\n" + ziel + "\n\n"
+                    + "Ja: abgleichen. Dateien und Sitzungen aus dem ZIP ersetzen ältere Stände hier, neuere hier bleiben.\n"
+                    + "Nein: einen anderen Ordner wählen.", "Projekt importieren", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                if (r == DialogResult.Cancel) return;
+                if (r == DialogResult.No)
+                {
+                    using (FolderBrowserDialog f = new FolderBrowserDialog())
+                    {
+                        f.Description = "Ordner für das Projekt „" + info2.Name + "“ (am besten ein neuer, leerer Ordner)";
+                        f.SelectedPath = konfig.ProjekteOrdner;
+                        f.ShowNewFolderButton = true;
+                        if (f.ShowDialog(FindForm()) != DialogResult.OK) return;
+                        ziel = f.SelectedPath;
+                    }
+                }
+            }
+            else if (Hinweisfenster.Show(FindForm(), kopf + "Importieren nach\n" + ziel + " ?", "Projekt importieren", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+
+            string zielOrdner = ziel;
+            Umzug("Projekt importieren", delegate(Action<string> st) { return ProjektUmzug.Importieren(konfig, zip, zielOrdner, st); },
+                delegate(string t)
+                {
+                    Einblenden(zielOrdner);
+                    Merken(zielOrdner);
+                    Wechseln(zielOrdner);
+                    Hinweisfenster.Show(FindForm(), t + "\n\nIm Reiter „Terminal“ geht es mit „Letzte Sitzung fortsetzen“ weiter.", "Projekt importieren", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                });
         }
 
         // aktueller Projektordner; Setzen nimmt ihn in die Liste auf und wählt ihn

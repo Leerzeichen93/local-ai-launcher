@@ -20,7 +20,7 @@ for %%D in (ModellStarter websuche nachschlagewerk) do (
   if exist %%D.exe.alt ren %%D.exe.alt %%D.exe.alt.%RANDOM% >nul 2>nul
   if exist %%D.exe ren %%D.exe %%D.exe.alt >nul 2>nul
 )
-"%CSC%" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /win32icon:logo.ico /out:ModellStarter.exe /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll src\*.cs
+"%CSC%" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /win32icon:logo.ico /out:ModellStarter.exe /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll /r:System.IO.Compression.dll src\*.cs
 if errorlevel 1 (
   if not exist ModellStarter.exe if exist ModellStarter.exe.alt ren ModellStarter.exe.alt ModellStarter.exe
   echo.
