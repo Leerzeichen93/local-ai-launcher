@@ -1,6 +1,22 @@
-Modell-Starter (Version 1.9.7)
+Modell-Starter (Version 1.9.8)
 =======================================
 
+Neu in 1.9.8: Eigene llama.cpp-ZIP einspielen
+
+- Im Fenster "Aktualisieren ..." gibt es neben "llama.cpp aktualisieren"
+  den Knopf "Eigene ZIP-Datei einspielen ...". Damit lässt sich eine
+  llama.cpp-ZIP vom PC wählen (z. B. ein eigener Build oder eine Datei
+  aus einem Pull Request) und wie ein Download einspielen. Bei CUDA
+  können die llama.cpp-ZIP und die cudart-ZIP zusammen markiert werden.
+- Sauberer Wechsel der Variante: DLLs und llama-Programme, die die neue
+  Version nicht mitbringt, werden aus dem Ordner entfernt. So lädt
+  llama-server nach einem Wechsel von CUDA zu Vulkan nicht mehr die alte
+  ggml-cuda.dll mit. Die alte Version liegt wie bisher als Sicherung im
+  Ordner "...-alt", Modelle bleiben unberührt. Gilt auch für Downloads.
+- Benchmark: Das Mitlesen scrollt ruhig mit, die letzte Zeile ist ganz
+  sichtbar.
+
+Neu in 1.9.7: Erwartete Speicherbelegung im Reiter "Server"
 Neu in 1.9.7: Erwartete Speicherbelegung im Reiter "Server"
 
 - Karte "Speicher und GPU": Unter Kontext, GPU-Schichten und

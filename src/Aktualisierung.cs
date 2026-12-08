@@ -379,14 +379,56 @@ namespace ModellStarter
                     try { File.Delete(tmp); } catch { }
                     if (!ok) { meldung = "Entpacken von " + n + " fehlgeschlagen."; return false; }
                 }
+                return Einspielen(entpackt, "llama.cpp " + r.Tag + " (" + string.Join(" + ", laden.ToArray()) + ")", ziel, sichern, status, out meldung);
+            }
+            finally
+            {
+                try { Directory.Delete(zwischen, true); } catch { }
+            }
+        }
 
+        // Eigene ZIP-Dateien vom PC einspielen (z. B. ein selbst gebautes llama.cpp oder eine Datei aus einem Pull Request).
+        // Mehrere ZIPs gehen auch, etwa llama.cpp und die passende cudart-Datei.
+        public static bool AusZipInstallieren(string[] zips, string ziel, bool sichern, Action<string> status, out string meldung)
+        {
+            if (Plattform.IstLinux)
+            {
+                meldung = "Unter Linux bitte llama.cpp selbst bauen.";
+                return false;
+            }
+            string zwischen = Path.Combine(Path.GetTempPath(), "modell-starter-eigenes-llama");
+            string entpackt = Path.Combine(zwischen, "llama");
+            try { if (Directory.Exists(zwischen)) Directory.Delete(zwischen, true); } catch { }
+            Directory.CreateDirectory(entpackt);
+            try
+            {
+                List<string> namen = new List<string>();
+                foreach (string z in zips)
+                {
+                    string n = Path.GetFileName(z);
+                    namen.Add(n);
+                    status("Entpackt " + n + " …");
+                    if (!Netz.Entpacken(z, entpackt)) { meldung = "Entpacken von " + n + " fehlgeschlagen. Ist es eine ZIP-Datei?"; return false; }
+                }
+                return Einspielen(entpackt, "llama.cpp aus " + string.Join(" + ", namen.ToArray()), ziel, sichern, status, out meldung);
+            }
+            finally
+            {
+                try { Directory.Delete(zwischen, true); } catch { }
+            }
+        }
+
+        // Gemeinsamer Teil: Entpacktes prüfen, alte Version sichern, Programmdateien sauber ersetzen.
+        static bool Einspielen(string entpackt, string bezeichnung, string ziel, bool sichern, Action<string> status, out string meldung)
+        {
+            {
                 // Ordner mit llama-server.exe im Entpackten suchen (manche ZIPs haben einen Unterordner)
                 string quelle = null;
                 if (File.Exists(Path.Combine(entpackt, Plattform.LlamaServer))) quelle = entpackt;
                 else
                     foreach (string d in Directory.GetDirectories(entpackt, "*", SearchOption.AllDirectories))
                         if (File.Exists(Path.Combine(d, Plattform.LlamaServer))) { quelle = d; break; }
-                if (quelle == null) { meldung = "In der heruntergeladenen Datei fehlt " + Plattform.LlamaServer + "."; return false; }
+                if (quelle == null) { meldung = "In der Datei fehlt " + Plattform.LlamaServer + ". Bitte eine llama.cpp-ZIP für Windows wählen."; return false; }
                 // cudart liegt evtl. eine Ebene höher als llama-server: alles Entpackte zusammenführen
                 if (quelle != entpackt)
                     foreach (string f in Directory.GetFiles(entpackt))
@@ -412,25 +454,57 @@ namespace ModellStarter
                     }
                     File.WriteAllText(Path.Combine(sicherung, "VERSION.txt"),
                         "Sicherung von llama.cpp " + text + " aus " + ziel + ", erstellt am " + DateTime.Now.ToString("dd.MM.yyyy HH:mm") + ".\r\n"
-                        + "Zurück zur alten Version: diese Dateien in den Ordner " + ziel + " kopieren (ersetzen).\r\n", Encoding.UTF8);
+                        + "Zurück zur alten Version: im Ordner " + ziel + " die .exe- und .dll-Dateien löschen und diese hier hineinkopieren.\r\n", Encoding.UTF8);
                 }
 
-                status("Kopiert die neue Version nach " + ziel + " …");
-                string fehler = OrdnerKopieren(quelle, ziel);
+                // Alte Programmdateien, die in der neuen Version fehlen, entfernen. Sonst lädt llama-server
+                // beim Wechsel z. B. von CUDA zu Vulkan weiter ggml-cuda.dll mit. Modelle und andere Dateien bleiben.
+                status("Räumt alte Programmdateien weg …");
+                string fehler = AlteProgrammdateienEntfernen(quelle, ziel);
+                if (fehler == null)
+                {
+                    status("Kopiert die neue Version nach " + ziel + " …");
+                    fehler = OrdnerKopieren(quelle, ziel);
+                }
                 if (fehler != null)
                 {
                     meldung = fehler + "\n\nLäuft noch ein llama-server? Dann beenden und noch einmal „Aktualisieren“ drücken."
                         + (sicherung != null ? "\nDie alte Version liegt gesichert in " + sicherung + "." : "");
                     return false;
                 }
-                meldung = "llama.cpp " + r.Tag + " (" + string.Join(" + ", laden.ToArray()) + ") ist installiert in\n" + ziel
+                string cv;
+                string v = VarianteImOrdner(ziel, out cv);
+                meldung = bezeichnung + " ist installiert in\n" + ziel
+                    + (v.Length > 0 ? "\n\nVariante: " + VarianteText(v) + (v == "cuda" && cv.Length > 0 ? " " + cv : "") : "")
                     + (sicherung != null ? "\n\nDie alte Version liegt als Sicherung in\n" + sicherung : "");
                 return true;
             }
-            finally
+        }
+
+        // Entfernt im Zielordner (nur oberste Ebene) DLLs und llama-Programme, die die neue Version nicht mitbringt.
+        // Die Sicherung (…-alt) hat sie vorher kopiert. null = ok, sonst Fehlertext.
+        static string AlteProgrammdateienEntfernen(string quelle, string ziel)
+        {
+            HashSet<string> neu = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string f in Directory.GetFiles(quelle)) neu.Add(Path.GetFileName(f));
+            foreach (string f in Directory.GetFiles(ziel))
             {
-                try { Directory.Delete(zwischen, true); } catch { }
+                string n = Path.GetFileName(f);
+                if (neu.Contains(n)) continue;
+                string e = Path.GetExtension(n).ToLowerInvariant();
+                string k = n.ToLowerInvariant();
+                bool weg = e == ".dll"
+                    || (e == ".exe" && (k.StartsWith("llama-") || k.StartsWith("test-") || k.StartsWith("rpc-") || k.StartsWith("ggml")));
+                if (!weg) continue;
+                Exception letzter = null;
+                for (int i = 0; i < 4; i++)
+                {
+                    try { File.Delete(f); letzter = null; break; }
+                    catch (Exception ex) { letzter = ex; Thread.Sleep(1000); }
+                }
+                if (letzter != null) return n + " konnte nicht entfernt werden: " + letzter.Message;
             }
+            return null;
         }
 
         // Kopiert alles (auch Unterordner), ersetzt vorhandene Dateien; null = ok, sonst Fehlertext
@@ -624,7 +698,7 @@ namespace ModellStarter
         ComboBox variante;
         Schalter sichern;
         Label llamaInstalliert, llamaNeu, llamaStatus, claudeInstalliert, claudeNeu, claudeStatus, status;
-        Knopf llamaKnopf, claudeKnopf, suchen, starterKnopf, githubKnopf;
+        Knopf llamaKnopf, llamaZipKnopf, claudeKnopf, suchen, starterKnopf, githubKnopf;
         Label starterNeu;
         string starterNeueste = "";
 
@@ -704,11 +778,21 @@ namespace ModellStarter
             l.Controls.Add(llamaStatus, 1, 5);
             l.SetColumnSpan(llamaStatus, 3);
 
+            FlowLayoutPanel lk = new FlowLayoutPanel();
+            lk.AutoSize = true;
+            lk.BackColor = Design.Flaeche;
+            lk.Margin = new Padding(0, S(12), 0, S(4));
             llamaKnopf = new Knopf("llama.cpp aktualisieren", KnopfArt.Primaer);
-            llamaKnopf.Margin = new Padding(0, S(12), 0, S(4));
+            llamaKnopf.Margin = new Padding(0, 0, S(8), 0);
             llamaKnopf.Click += delegate { LlamaStarten(); };
-            l.Controls.Add(llamaKnopf, 1, 6);
-            l.SetColumnSpan(llamaKnopf, 3);
+            llamaZipKnopf = new Knopf("Eigene ZIP-Datei einspielen …", KnopfArt.Sekundaer);
+            llamaZipKnopf.Margin = new Padding(0);
+            llamaZipKnopf.Enabled = !Plattform.IstLinux;
+            llamaZipKnopf.Click += delegate { LlamaZipEinspielen(); };
+            lk.Controls.Add(llamaKnopf);
+            lk.Controls.Add(llamaZipKnopf);
+            l.Controls.Add(lk, 1, 6);
+            l.SetColumnSpan(lk, 3);
             t.Controls.Add(l);
 
             // ---------------- Claude Code
@@ -903,6 +987,7 @@ namespace ModellStarter
         {
             laeuft = an;
             llamaKnopf.Enabled = claudeKnopf.Enabled = suchen.Enabled = !an;
+            llamaZipKnopf.Enabled = !an && !Plattform.IstLinux;
             starterKnopf.Enabled = !an && !Plattform.IstLinux;
             githubKnopf.Enabled = !an && !Plattform.IstLinux && starterNeueste.Length > 0;
             llamaOrdner.Enabled = claudeOrdner.Enabled = variante.Enabled = sichern.Enabled = !an;
@@ -1032,7 +1117,8 @@ namespace ModellStarter
             if (konfig.LlamaAusLmStudio && Netz.GleicherOrdner(ordner, konfig.LlamaOrdner))
                 text = "Das ist der Ordner von LM Studio. Besser einen eigenen Ordner wählen, LM Studio tauscht seine Dateien bei Updates selbst aus.";
             else if (File.Exists(Path.Combine(ordner, Plattform.LlamaServer)))
-                text = "Ersetzt llama-server und die DLLs in diesem Ordner. Modelle und andere Dateien bleiben.";
+                text = "Ersetzt llama-server und die DLLs in diesem Ordner, alte DLLs der bisherigen Variante werden entfernt. Modelle und andere Dateien bleiben. "
+                    + "Mit „Eigene ZIP-Datei einspielen …“ lässt sich auch eine llama.cpp-ZIP vom PC wählen, etwa ein eigener Build.";
             else if (Directory.Exists(ordner)) text = "Hier liegt noch kein llama-server. Die neue Version wird in diesen Ordner gelegt.";
             else text = "Der Ordner wird angelegt.";
             text += " Geladen wird: " + LlamaUpdate.VarianteText(v) + ".";
@@ -1077,11 +1163,51 @@ namespace ModellStarter
                 return;
             }
 
-            // Laufende Server sperren die Dateien
+            if (!ServerFreigeben(ziel)) return;
+
+            bool sicher = sichern.Checked;
+            Sperren(true);
+            Status("Lädt llama.cpp " + release.Tag + " …");
+            LlamaRelease rel = release;
+            string cuda = cudaVorher;
+            LlamaImHintergrund(ziel, delegate(out string meldung) { return LlamaUpdate.Installieren(rel, v, cuda, ziel, sicher, Status, out meldung); });
+        }
+
+        delegate bool LlamaArbeit(out string meldung);
+
+        // Eigene llama.cpp-ZIP(s) vom PC wählen und wie einen Download einspielen
+        void LlamaZipEinspielen()
+        {
+            if (laeuft || Plattform.IstLinux) return;
+            string ziel = konfig.Absolut(llamaOrdner.Text.Trim());
+            if (ziel.Length == 0) return;
+            string[] zips;
+            using (OpenFileDialog d = new OpenFileDialog())
+            {
+                d.Title = "llama.cpp-ZIP wählen (bei CUDA auch die cudart-ZIP dazu markieren)";
+                d.Filter = "llama.cpp für Windows (*.zip)|*.zip";
+                d.Multiselect = true;
+                string downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+                if (Directory.Exists(downloads)) d.InitialDirectory = downloads;
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                zips = d.FileNames;
+            }
+            if (zips == null || zips.Length == 0) return;
+            if (!ServerFreigeben(ziel)) return;
+
+            bool sicher = sichern.Checked;
+            Sperren(true);
+            Status("Spielt " + Path.GetFileName(zips[0]) + (zips.Length > 1 ? " und " + (zips.Length - 1) + " weitere" : "") + " ein …");
+            LlamaImHintergrund(ziel, delegate(out string meldung) { return LlamaUpdate.AusZipInstallieren(zips, ziel, sicher, Status, out meldung); });
+        }
+
+        // Laufende Server sperren die Dateien: Server des Starters und fremde llama-server aus dem Ordner beenden
+        bool ServerFreigeben(string ziel)
+        {
             if (serverLaeuft != null && serverLaeuft())
             {
                 if (Hinweisfenster.Show(this, "Der Server läuft noch und muss für das Update beendet werden.\n\nJetzt beenden?", Text,
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return false;
                 if (serverStoppen != null) serverStoppen();
                 for (int i = 0; i < 40 && serverLaeuft(); i++) { Application.DoEvents(); Thread.Sleep(100); }
             }
@@ -1089,19 +1215,18 @@ namespace ModellStarter
             if (andere.Length > 0)
             {
                 if (Hinweisfenster.Show(this, "Aus diesem Ordner läuft noch " + (andere.Length == 1 ? "ein llama-server" : andere.Length + " llama-server")
-                    + ", die nicht vom Starter gestartet wurden.\n\nBeenden und weitermachen?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                    + ", die nicht vom Starter gestartet wurden.\n\nBeenden und weitermachen?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return false;
                 foreach (Process p in andere) { try { p.Kill(); p.WaitForExit(5000); } catch { } }
             }
+            return true;
+        }
 
-            bool sicher = sichern.Checked;
-            Sperren(true);
-            Status("Lädt llama.cpp " + release.Tag + " …");
-            LlamaRelease rel = release;
-            string cuda = cudaVorher;
+        void LlamaImHintergrund(string ziel, LlamaArbeit arbeit)
+        {
             Thread th = new Thread(delegate()
             {
                 bool ok; string meldung;
-                try { ok = LlamaUpdate.Installieren(rel, v, cuda, ziel, sicher, Status, out meldung); }
+                try { ok = arbeit(out meldung); }
                 catch (Exception ex) { ok = false; meldung = ex.Message; }
                 Ui(delegate
                 {
