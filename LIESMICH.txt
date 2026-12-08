@@ -1,5 +1,11 @@
-Modell-Starter (Version 1.9.9)
-=======================================
+Modell-Starter (Version 1.9.10)
+========================================
+
+Neu in 1.9.10: Projektordner aus dem Terminal öffnen
+
+- Im Reiter "Terminal" gibt es oben rechts neben "In eigenem Fenster"
+  den Knopf "Projektordner öffnen". Er öffnet den Ordner des gerade
+  gewählten Projekts im Explorer. Ohne gewähltes Projekt ist er grau.
 
 Neu in 1.9.9: Gerechtere Bildprüfung im Benchmark
 

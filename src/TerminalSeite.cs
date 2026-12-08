@@ -8,6 +8,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -78,7 +79,8 @@ namespace ModellStarter
         bool hatFruehere;
         readonly Panel wirt;
         readonly Label leer;
-        readonly Knopf herausloesen, beenden;
+        readonly Knopf ordnerOeffnen, herausloesen, beenden;
+        readonly ToolTip ordnerTipp = new ToolTip();
         readonly System.Windows.Forms.Timer waechter;
         TerminalSitzung aktiv;
 
@@ -118,8 +120,9 @@ namespace ModellStarter
             k.Inhalt.Controls.Add(projektLeiste, 0, 0);
 
             TableLayoutPanel kopf = new TableLayoutPanel();
-            kopf.ColumnCount = 3;
+            kopf.ColumnCount = 4;
             kopf.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            kopf.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             kopf.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             kopf.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             kopf.AutoSize = true;
@@ -132,10 +135,25 @@ namespace ModellStarter
             leiste.BackColor = Design.Flaeche;
             leiste.Margin = new Padding(0);
             kopf.Controls.Add(leiste, 0, 0);
+            // Ordner des gewählten Projekts im Explorer öffnen
+            ordnerOeffnen = new Knopf("Projektordner öffnen", KnopfArt.Sekundaer);
+            ordnerOeffnen.Margin = new Padding(S(8), 0, 0, 0);
+            ordnerOeffnen.Click += delegate
+            {
+                string pr = AktuellesProjekt;
+                if (pr.Length == 0) return;
+                if (!Directory.Exists(pr))
+                {
+                    Hinweisfenster.Show(FindForm(), "Der Projektordner wurde nicht gefunden:\n" + pr, "Terminal", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                try { Plattform.OrdnerOeffnen(pr); } catch { }
+            };
+            kopf.Controls.Add(ordnerOeffnen, 1, 0);
             herausloesen = new Knopf("In eigenem Fenster", KnopfArt.Sekundaer);
             herausloesen.Margin = new Padding(S(8), 0, S(8), 0);
             herausloesen.Click += delegate { if (aktiv != null) Herausloesen(aktiv); };
-            kopf.Controls.Add(herausloesen, 1, 0);
+            kopf.Controls.Add(herausloesen, 2, 0);
             beenden = new Knopf("Sitzung beenden", KnopfArt.Sekundaer);
             beenden.Margin = new Padding(0);
             beenden.Click += delegate
@@ -144,7 +162,7 @@ namespace ModellStarter
                 if (Hinweisfenster.Show(FindForm(), "Diese Claude-Code-Sitzung beenden? Sie lässt sich später im Reiter „Claude Code“ unter „Frühere Sitzungen“ weiterführen.",
                     "Terminal", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) Beenden(aktiv);
             };
-            kopf.Controls.Add(beenden, 2, 0);
+            kopf.Controls.Add(beenden, 3, 0);
             k.Inhalt.Controls.Add(kopf, 0, 1);
 
             wirt = new Panel();
@@ -461,6 +479,11 @@ namespace ModellStarter
             projektLeiste.Controls.Add(l);
 
             string pr = AktuellesProjekt;
+            if (ordnerOeffnen != null)
+            {
+                ordnerOeffnen.Enabled = pr.Length > 0;
+                ordnerTipp.SetToolTip(ordnerOeffnen, pr.Length > 0 ? pr : "Kein Projekt gewählt");
+            }
             List<string> alle = Projekte != null ? Projekte() : new List<string>();
             List<string> reihe = new List<string>();
             if (pr.Length > 0) reihe.Add(pr);
