@@ -16,7 +16,7 @@ namespace ModellStarter
 {
     class Hauptfenster : Form
     {
-        public const string Version = "1.9.6";
+        public const string Version = "1.9.7";
 
         readonly Konfiguration konfig;
         readonly ServerSteuerung server = new ServerSteuerung();
@@ -90,7 +90,7 @@ namespace ModellStarter
             {
                 ZeilenUebernehmen();
                 StatusZeitAktualisieren();
-                if (++takt % 7 == 0) { speicher.ProzessSetzen(server.ProzessId); benchmarkSeite.SpeicherAnzeigen(); }
+                if (++takt % 7 == 0) { speicher.ProzessSetzen(server.ProzessId); benchmarkSeite.SpeicherAnzeigen(); if (einstellungsSeite != null) einstellungsSeite.SpeicherAnzeigen(); }
             };
             taktgeber.Start();
 
@@ -356,6 +356,8 @@ namespace ModellStarter
             einstellungsSeite.Dock = DockStyle.Fill;
             einstellungsSeite.Geaendert += EinstellungenGeaendert;
             einstellungsSeite.StandardGewuenscht += StandardwerteSetzen;
+            einstellungsSeite.VramGesamtGb = delegate { return speicher.VramGesamt; };
+            einstellungsSeite.RamGesamtGb = delegate { return speicher.SystemRamGesamt; };
 
             Control claudeSeite = BaueClaudeSeite();
             Control logSeite = BaueLogSeite();
@@ -902,7 +904,7 @@ namespace ModellStarter
             aktuellesModell = m;
             ZustandSpeichern();
 
-            einstellungsSeite.Anzeigen(EinstellungenFuer(m), m.Name, Gguf.Schichten(m.Pfad));
+            einstellungsSeite.Anzeigen(EinstellungenFuer(m), m.Name, m.Pfad);
             benchmarkSeite.Vorschlagen(m.Name);
             if (!server.Laeuft && !StrataGewaehlt) heroTitel.Text = m.Name;
             KommandozeileAktualisieren();
@@ -921,7 +923,7 @@ namespace ModellStarter
             if (aktuellesModell == null) return;
             ServerEinstellungen e = ServerEinstellungen.StandardFuer(aktuellesModell.Name, konfig);
             einstellungen[aktuellesModell.Pfad] = e;
-            einstellungsSeite.Anzeigen(e, aktuellesModell.Name, Gguf.Schichten(aktuellesModell.Pfad));
+            einstellungsSeite.Anzeigen(e, aktuellesModell.Name, aktuellesModell.Pfad);
             EinstellungenGeaendert();
         }
 

@@ -30,6 +30,12 @@ namespace ModellStarter
         NumericUpDown port;
         Panel vorlageHinweis;
         Label kontextHinweis;
+        Label kvInfo, gpuInfo, moeInfo, belegung;   // erwartete Speicherbelegung (Schätzung aus der GGUF-Datei)
+        GgufInfo modellInfo;
+        string belegungsStand = "";
+
+        // Grafik- und Arbeitsspeicher des Rechners in GB (-1 = unbekannt), kommt vom Speichermonitor
+        public Func<double> VramGesamtGb, RamGesamtGb;
 
         public EinstellungsSeite(Konfiguration k)
         {
@@ -161,17 +167,23 @@ namespace ModellStarter
             tokens.Margin = new Padding(0, Design.S(8), Design.S(12), 0);
             kontextHinweis = Design.Text("", 13, Design.Gedaempft, false);
             kontextHinweis.Margin = new Padding(0, Design.S(9), 0, 0);
-            Zeile(k, "Kontext (-c)", "Auswählen oder Zahl eintippen. Claude Code bekommt denselben Wert.", kontext, tokens, kontextHinweis);
+            kvInfo = Design.Text("", 13, Design.Gedaempft, false);
+            kvInfo.Margin = new Padding(0, Design.S(2), 0, 0);
+            Zeile(k, "Kontext (-c)", "Auswählen oder Zahl eintippen. Claude Code bekommt denselben Wert.", kontext, tokens, kontextHinweis, kvInfo);
 
             gpuAuto = NeuerSchalter("Automatisch verteilen");
             gpuSchichten = Regler(0, 200, 0, 1);   // Höchstwert folgt der Schichtzahl des Modells (Anzeigen)
-            Zeile(k, "GPU-Schichten (-ngl)", "Automatisch ist empfohlen. Ein fester Wert schaltet die Auto-Verteilung ab.", gpuAuto, gpuSchichten);
+            gpuInfo = Design.Text("", 13, Design.Gedaempft, false);
+            gpuInfo.Margin = new Padding(0, Design.S(2), 0, 0);
+            Zeile(k, "GPU-Schichten (-ngl)", "Automatisch ist empfohlen. Ein fester Wert schaltet die Auto-Verteilung ab.", gpuAuto, gpuSchichten, gpuInfo);
 
             cpuMoeAn = NeuerSchalter("Festlegen");
             cpuMoe = Regler(0, 200, 0, 1);
             schichtInfo = Design.Text("", 13, Design.Gedaempft, false);
             schichtInfo.Margin = new Padding(0, Design.S(2), 0, 0);
-            Zeile(k, "MoE-Experten auf CPU", "--n-cpu-moe: Experten der ersten N Schichten bleiben im RAM.", cpuMoeAn, cpuMoe, schichtInfo);
+            moeInfo = Design.Text("", 13, Design.Gedaempft, false);
+            moeInfo.Margin = new Padding(0, Design.S(2), 0, 0);
+            Zeile(k, "MoE-Experten auf CPU", "--n-cpu-moe: Experten der ersten N Schichten bleiben im RAM.", cpuMoeAn, cpuMoe, moeInfo, schichtInfo);
 
             ladeart = NeueListe(
                 new Wahl("none", "Ganz in den RAM laden (empfohlen)"),
@@ -179,6 +191,10 @@ namespace ModellStarter
                 new Wahl("mlock", "Im RAM festhalten (mlock)"),
                 new Wahl("auto", "Standard von llama.cpp"));
             Zeile(k, "Ladeart (--load-mode)", "Einblenden lädt schneller, der erste Lauf ist aber zäh.", ladeart);
+
+            belegung = Design.Text("", 14, Design.Tinte, true);
+            belegung.Margin = new Padding(0, Design.S(6), 0, 0);
+            Zeile(k, "Erwartete Belegung", "Geschätzt aus der Modelldatei und den Werten oben. Auf etwa 1 GB genau.", belegung);
         }
 
         void BaueGeschwindigkeit()
@@ -306,6 +322,14 @@ namespace ModellStarter
         }
 
         // schichten: Schichtzahl aus der GGUF-Datei (0 = unbekannt); danach richten sich die Höchstwerte
+        // mit Modelldatei: liest Schichtzahl und Aufbau für die Speicherschätzung
+        public void Anzeigen(ServerEinstellungen einst, string name, string pfad)
+        {
+            modellInfo = Gguf.Info(pfad);
+            belegungsStand = null;
+            Anzeigen(einst, name, modellInfo != null ? modellInfo.Schichten : 0);
+        }
+
         public void Anzeigen(ServerEinstellungen einst, string name, int schichten)
         {
             laden = true;
@@ -412,6 +436,61 @@ namespace ModellStarter
             else
                 kontextHinweis.Text = "≈ " + (k / 1024) + " K";
             kontextHinweis.ForeColor = gueltig ? Design.Gedaempft : Design.Schlecht;
+            SpeicherAnzeigen();
+        }
+
+        long ExpertenGesamt() { long x = 0; foreach (long b in modellInfo.ExpertenBytes) x += b; return x; }
+
+        static string Gb(long b) { return (b / 1073741824.0).ToString("0.0", System.Globalization.CultureInfo.CurrentCulture) + " GB"; }
+
+        // Erwartete Belegung von Grafik- und Arbeitsspeicher; auch vom Takt des Hauptfensters aufgerufen,
+        // weil die Größe des Grafikspeichers erst nach der ersten Messung bekannt ist
+        public void SpeicherAnzeigen()
+        {
+            if (kvInfo == null) return;
+            int k;
+            if (modellInfo == null || !int.TryParse(kontext.Text.Replace(".", "").Trim(), out k) || k < 512)
+            {
+                string t = modellInfo == null ? "Schätzung nicht möglich (Modelldatei nicht lesbar)." : "";
+                if (belegungsStand == t) return;
+                belegungsStand = t;
+                kvInfo.Text = gpuInfo.Text = moeInfo.Text = "";
+                belegung.Text = t;
+                belegung.ForeColor = Design.Gedaempft;
+                return;
+            }
+            double vramGb = VramGesamtGb != null ? VramGesamtGb() : -1, ramGb = RamGesamtGb != null ? RamGesamtGb() : -1;
+            int ub; if (!int.TryParse(Wahl.Lesen(ubatch), out ub)) ub = 0;
+            int g = gpuAuto.Checked ? -1 : (int)gpuSchichten.Wert;
+            int moe = cpuMoeAn.Checked ? (int)cpuMoe.Wert : -1;
+            SpeicherSchaetzung s = Gguf.Schaetzen(modellInfo, k, Wahl.Lesen(kvTyp), g, moe, ub, vramGb > 0 ? (long)(vramGb * 1073741824.0) : 0);
+
+            string stand = k + "|" + Wahl.Lesen(kvTyp) + "|" + g + "|" + moe + "|" + ub + "|" + vramGb.ToString("0.0") + "|" + ramGb.ToString("0.0");
+            if (stand == belegungsStand) return;
+            belegungsStand = stand;
+            if (modellInfo.KvKoepfe.Length == 0) return;
+
+            kvInfo.Text = "Kontext-Speicher (KV-Cache) ≈ " + Gb(s.KvGesamt) + (s.KvGpu < s.KvGesamt && s.KvGpu > 0 ? ", davon " + Gb(s.KvGpu) + " auf der GPU" : s.KvGpu == 0 ? " im RAM" : " auf der GPU");
+            int n = modellInfo.Schichten;
+            if (s.Automatisch && moe < 0)
+                gpuInfo.Text = vramGb > 0
+                    ? (s.GpuSchichten > n && s.MoeSchichten == 0 ? "Passt voraussichtlich ganz auf die GPU (" + Gb(s.GewichteGpu) + " Modell)."
+                        : "llama.cpp verteilt etwa so: " + Math.Min(s.GpuSchichten, n) + " von " + n + " Schichten auf der GPU"
+                          + (s.MoeSchichten > 0 ? ", Experten von " + s.MoeSchichten + " Schichten im RAM" : "") + ".")
+                    : "llama.cpp verteilt selbst. Modell gesamt " + Gb(modellInfo.Gesamt) + ".";
+            else
+                gpuInfo.Text = "Auf der GPU: Modellteile ≈ " + Gb(s.GewichteGpu) + (g >= 0 ? " (" + Math.Min(g, n) + " von " + n + " Schichten)" : "") + ".";
+            moeInfo.Text = !modellInfo.HatExperten ? "Kein MoE-Modell, der Schalter wirkt hier nicht."
+                : "Experten im RAM ≈ " + Gb(s.ExpertenRam) + " (alle Experten zusammen " + Gb(ExpertenGesamt()) + ").";
+
+            string gpuText = "Grafikkarte ≈ " + Gb(s.Gpu) + (vramGb > 0 ? " von " + vramGb.ToString("0.0", System.Globalization.CultureInfo.CurrentCulture) + " GB" : "");
+            string ramText = "Arbeitsspeicher ≈ " + Gb(s.Ram) + (ramGb > 0 ? " von " + ramGb.ToString("0.0", System.Globalization.CultureInfo.CurrentCulture) + " GB" : "");
+            bool gpuZuViel = vramGb > 0 && s.Gpu > (vramGb - 0.5) * 1073741824.0;
+            bool ramZuViel = ramGb > 0 && s.Ram > ramGb * 0.95 * 1073741824.0;
+            belegung.Text = gpuText + "   ·   " + ramText
+                + (gpuZuViel ? "\nPasst so nicht auf die Grafikkarte: Kontext verkleinern, KV-Cache q8_0/q4_0, weniger GPU-Schichten oder GPU-Schichten und MoE auf Automatisch."
+                   : ramZuViel ? "\nKnapp im Arbeitsspeicher: Windows lagert dann aus, das wird sehr langsam." : "");
+            belegung.ForeColor = gpuZuViel || ramZuViel ? Design.Schlecht : Design.Tinte;
         }
 
         void VorlageWaehlen()

@@ -1,5 +1,17 @@
-Modell-Starter (Version 1.9.6)
+Modell-Starter (Version 1.9.7)
 =======================================
+
+Neu in 1.9.7: Erwartete Speicherbelegung im Reiter "Server"
+
+- Karte "Speicher und GPU": Unter Kontext, GPU-Schichten und
+  MoE-Experten steht jetzt, wie viel Speicher das braucht: Größe des
+  Kontext-Speichers (KV-Cache), Modellteile auf der Grafikkarte,
+  Experten im Arbeitsspeicher. Darunter die "Erwartete Belegung" von
+  Grafikkarte und Arbeitsspeicher, rot mit Tipp, wenn es nicht passt.
+- Der Starter liest dafür den Aufbau des Modells aus der GGUF-Datei
+  (Schichten, Größe jedes Teils, wie viele Schichten einen KV-Cache
+  brauchen). Bei "Automatisch" schätzt er, wie llama.cpp verteilt.
+  Die Werte sind Schätzungen, auf etwa 1 GB genau.
 
 Neu in 1.9.6: Projekt wählen = weiterarbeiten, Projekt-Gedächtnis
 
