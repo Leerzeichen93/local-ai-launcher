@@ -1,5 +1,16 @@
-Modell-Starter (Version 1.9.8)
+Modell-Starter (Version 1.9.9)
 =======================================
+
+Neu in 1.9.9: Gerechtere Bildprüfung im Benchmark
+
+- Bild-Aufgaben (SVG): Zeichnet ein Modell mit einem Muster
+  (<pattern>), zählen die Formen darin jetzt so oft, wie das Muster
+  im Bild wiederholt wird. Ein Schachbrett aus einer 2x2-Kachel zählt
+  damit als 64 Felder und fällt nicht mehr als "zu einfach" durch.
+  Auch Wiederholungen mit <use> werden mitgezählt.
+- Benchmark: Beim Mitlesen im dunklen Modus ist die Ergebniszeile
+  ("richtig ...") wieder hell und lesbar, Denken und Hinweise sind
+  etwas heller.
 
 Neu in 1.9.8: Eigene llama.cpp-ZIP einspielen
 
@@ -16,7 +27,6 @@ Neu in 1.9.8: Eigene llama.cpp-ZIP einspielen
 - Benchmark: Das Mitlesen scrollt ruhig mit, die letzte Zeile ist ganz
   sichtbar.
 
-Neu in 1.9.7: Erwartete Speicherbelegung im Reiter "Server"
 Neu in 1.9.7: Erwartete Speicherbelegung im Reiter "Server"
 
 - Karte "Speicher und GPU": Unter Kontext, GPU-Schichten und

@@ -365,6 +365,86 @@ namespace ModellStarter
             return bestes;
         }
 
+        const string FormMuster = @"<(rect|circle|ellipse|path|polygon|polyline|line|text)\b";
+
+        // Zählt die Zeichenelemente so, wie sie im Bild erscheinen: Formen in einem <pattern> zählen so oft,
+        // wie die Kachel in die damit gefüllte Fläche passt (Schachbrett aus einer 2x2-Kachel = 64 Felder),
+        // und jedes <use> zählt die Formen des Elements, auf das es verweist (mindestens 1).
+        public static int SvgFormenZaehlen(string svg)
+        {
+            int formen = Regex.Matches(svg, FormMuster, RegexOptions.IgnoreCase).Count;
+            double[] vb = SvgGroesse(svg);
+            foreach (Match p in Regex.Matches(svg, @"<pattern\b([^>]*)>(.*?)</pattern\s*>", RegexOptions.Singleline | RegexOptions.IgnoreCase))
+            {
+                string id = AttributLesen(p.Groups[1].Value, "id");
+                int inKachel = Regex.Matches(p.Groups[2].Value, FormMuster, RegexOptions.IgnoreCase).Count;
+                if (id == null || inKachel == 0) continue;
+                double pb = MassLesen(AttributLesen(p.Groups[1].Value, "width"), 0), ph = MassLesen(AttributLesen(p.Groups[1].Value, "height"), 0);
+                bool nutzerRaum = (AttributLesen(p.Groups[1].Value, "patternUnits") ?? "").Trim() == "userSpaceOnUse";
+                if (pb <= 0 || ph <= 0) continue;
+                // Elemente, die mit diesem Muster gefüllt sind (fill="url(#id)" oder style="fill:url(#id)")
+                foreach (Match e in Regex.Matches(svg, @"<(rect|circle|ellipse|path|polygon)\b([^>]*url\(\s*['""]?#" + Regex.Escape(id) + @"['""]?\s*\)[^>]*)>", RegexOptions.IgnoreCase))
+                {
+                    double kacheln;
+                    if (!nutzerRaum && pb <= 1 && ph <= 1) kacheln = 1 / (pb * ph);     // objectBoundingBox: Anteile der Fläche
+                    else
+                    {
+                        double b = MassLesen(AttributLesen(e.Groups[2].Value, "width"), vb[0]), h = MassLesen(AttributLesen(e.Groups[2].Value, "height"), vb[1]);
+                        if (e.Groups[1].Value.ToLowerInvariant() != "rect" || b <= 0 || h <= 0) { b = vb[0]; h = vb[1]; }
+                        kacheln = b * h / (pb * ph);
+                    }
+                    if (kacheln > 1) formen += (int)Math.Min(10000, Math.Round(kacheln * inKachel)) - inKachel;
+                }
+            }
+            foreach (Match u in Regex.Matches(svg, @"<use\b([^>]*)>", RegexOptions.IgnoreCase))
+            {
+                string ziel = AttributLesen(u.Groups[1].Value, "href") ?? AttributLesen(u.Groups[1].Value, "xlink:href");
+                int n = 1;
+                if (ziel != null && ziel.StartsWith("#"))
+                {
+                    Match z = Regex.Match(svg, @"<(g|symbol)\b[^>]*\bid\s*=\s*['""]" + Regex.Escape(ziel.Substring(1)) + @"['""][^>]*>(.*?)</\1\s*>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
+                    if (z.Success) n = Math.Max(1, Regex.Matches(z.Groups[2].Value, FormMuster, RegexOptions.IgnoreCase).Count);
+                }
+                formen += n;
+            }
+            return formen;
+        }
+
+        static string AttributLesen(string attribute, string name)
+        {
+            Match m = Regex.Match(attribute, @"(?:^|\s)" + Regex.Escape(name) + @"\s*=\s*(?:""([^""]*)""|'([^']*)')", RegexOptions.IgnoreCase);
+            if (!m.Success) return null;
+            return m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
+        }
+
+        // Zahl aus einer SVG-Längenangabe; Prozent bezieht sich auf die Bezugsgröße
+        static double MassLesen(string wert, double bezug)
+        {
+            if (wert == null) return bezug;
+            wert = wert.Trim();
+            bool prozent = wert.EndsWith("%");
+            Match m = Regex.Match(wert, @"^-?[0-9]*\.?[0-9]+");
+            double z;
+            if (!m.Success || !double.TryParse(m.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out z)) return bezug;
+            return prozent ? bezug * z / 100 : z;
+        }
+
+        // Breite und Höhe der Zeichenfläche: aus viewBox, sonst aus width/height, sonst 300 x 150
+        static double[] SvgGroesse(string svg)
+        {
+            Match kopf = Regex.Match(svg, @"<svg\b([^>]*)>", RegexOptions.IgnoreCase);
+            string attr = kopf.Success ? kopf.Groups[1].Value : "";
+            string vb = AttributLesen(attr, "viewBox");
+            if (vb != null)
+            {
+                string[] t = vb.Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries);
+                double b, h;
+                if (t.Length == 4 && double.TryParse(t[2], NumberStyles.Float, CultureInfo.InvariantCulture, out b) && double.TryParse(t[3], NumberStyles.Float, CultureInfo.InvariantCulture, out h) && b > 0 && h > 0)
+                    return new[] { b, h };
+            }
+            return new[] { MassLesen(AttributLesen(attr, "width"), 300), MassLesen(AttributLesen(attr, "height"), 150) };
+        }
+
         // Typ svg: gültig aussehendes SVG mit genug Zeichenelementen; jede Zeile unter loesung muss im Code vorkommen
         static bool SvgPruefen(PruefAufgabe a, string antwort, out string bemerkung, out string svg)
         {
@@ -380,7 +460,7 @@ namespace ModellStarter
                 bemerkung = Regex.IsMatch(klein, @"<svg\b") ? "SVG unvollständig (kein </svg>, Token-Grenze?)" : "kein SVG in der Antwort (abgelehnt oder nur Text)";
                 return false;
             }
-            int formen = Regex.Matches(svg, @"<(rect|circle|ellipse|path|polygon|polyline|line|text)\b", RegexOptions.IgnoreCase).Count;
+            int formen = SvgFormenZaehlen(svg);
             int auf = Regex.Matches(svg, @"<[a-zA-Z]").Count, zu = Regex.Matches(svg, @"</[a-zA-Z]|/>").Count;
             if (Math.Abs(auf - zu) > Math.Max(2, auf / 10)) { bemerkung = "SVG kaputt (Tags nicht geschlossen: " + auf + " offen, " + zu + " zu)"; return false; }
             if (formen < a.MindestFormen) { bemerkung = "zu einfach: " + formen + " statt mindestens " + a.MindestFormen + " Zeichenelemente"; return false; }
