@@ -1,6 +1,6 @@
 // ProgrammSuche.cs
 // Sucht bekannte Entwicklerprogramme auf dem Rechner (Android SDK, Android Studio, Java, Gradle,
-// .NET, CMake, VS Code, Rust, Go, ffmpeg) und die Programme der festen Liste (Git, Python, Node.js).
+// .NET, CMake, VS Code, Rust, Go, ffmpeg, Poppler) und die Programme der festen Liste (Git, Python, Node.js).
 // Gesucht wird im Suchpfad (PATH), über Umgebungsvariablen (ANDROID_HOME, JAVA_HOME) und an den
 // üblichen Installationsorten. Zusätzlich kann ein Ordner von Hand gewählt werden.
 // Die Ordner gefundener Programme gibt der Starter Claude Code beim Start im PATH mit.
@@ -161,6 +161,17 @@ namespace ModellStarter
                 delegate { List<string> r = new List<string>(); r.Add(Path.Combine(Pf, "Go", "bin", E("go"))); r.Add("/usr/local/go/bin/go"); return r; }),
             new GesuchtesProgramm("g_ffmpeg", "ffmpeg", "Videos und Ton umwandeln.",
                 Namen("ffmpeg"), new string[] { "Bash(ffmpeg *)" }, delegate { return new List<string>(); }),
+            new GesuchtesProgramm("g_poppler", "Poppler (PDF-Werkzeuge)", "PDFs umwandeln: pdftotext (Text), pdftohtml (HTML mit Gestaltung), pdftoppm (Seiten als Bilder), pdfinfo, pdfimages, pdfunite, pdfseparate. "
+                + "Wird im Reiter Gedächtnis unter „Nachschlagewerk“ mit „PDF-Werkzeug installieren“ nach werkzeuge\\poppler geladen.",
+                Namen("pdftotext"), new string[] { "Bash(pdftotext *)", "Bash(pdftohtml *)", "Bash(pdftoppm *)", "Bash(pdftocairo *)", "Bash(pdfinfo *)",
+                    "Bash(pdfimages *)", "Bash(pdffonts *)", "Bash(pdfunite *)", "Bash(pdfseparate *)", "Bash(pdfattach *)", "Bash(pdfdetach *)" },
+                delegate
+                {
+                    List<string> r = new List<string>();
+                    string p = Bibliothek.PdftotextFinden(AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\', '/'));
+                    if (p != null) r.Add(p);
+                    return r;
+                }),
 
             // Programme der festen Liste: nur der Ordner für PATH, die Stufe steht oben
             new GesuchtesProgramm("g_git", "Git", "", Namen("git"), new string[0],

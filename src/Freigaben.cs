@@ -91,6 +91,13 @@ namespace ModellStarter
                 if (w.TryGetValue(g.Schluessel + "_pfad", out pf) && pf.Length > 0) f.Gefunden[g.Schluessel] = pf;
                 f.Stufen[g.Schluessel] = w.TryGetValue(g.Schluessel, out st) && (st == "aus" || st == "fragt" || st == "erlaubt") ? st : "fragt";
             }
+            // Poppler kommt meist erst später über „PDF-Werkzeug installieren“ dazu: ohne neue Suche mitnehmen
+            string pop;
+            if (f.Gefunden.TryGetValue("g_poppler", out pop) && !File.Exists(pop)) f.Gefunden.Remove("g_poppler");
+            if (!f.Gefunden.ContainsKey("g_poppler"))
+            {
+                try { pop = Bibliothek.PdftotextFinden(k.ProgrammOrdner); if (pop != null) f.Gefunden["g_poppler"] = Path.GetFullPath(pop); } catch { }
+            }
             return f;
         }
 
@@ -384,7 +391,7 @@ namespace ModellStarter
 
             // Gefundene Programme
             Karte gefunden = NeueKarte(spalte, "Programme auf diesem Rechner",
-                "Der Starter sucht bekannte Entwicklerprogramme (Android SDK und Studio, Java, Gradle, .NET, CMake, VS Code, Rust, Go, ffmpeg). "
+                "Der Starter sucht bekannte Entwicklerprogramme (Android SDK und Studio, Java, Gradle, .NET, CMake, VS Code, Rust, Go, ffmpeg, Poppler für PDFs). "
                 + "Ihre Ordner gibt er Claude Code beim Start mit, damit es sie findet. Liegt etwas woanders, mit „Ordner wählen …“ den Installationsordner zeigen.");
             FlowLayoutPanel kr = new FlowLayoutPanel();
             kr.AutoSize = true;
