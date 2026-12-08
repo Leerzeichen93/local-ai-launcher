@@ -4,7 +4,7 @@
 //   im Hintergrund mit Fortschritt, Restzeit, Abbrechen und Fortsetzen), PDF-Werkzeug (Poppler/pdftotext + sqlite3.dll)
 //   installieren, Texterkennung für gescannte PDFs (Texterkennung.cs), Probesuche und PDFs in Markdown umwandeln.
 //   Claude Code greift über den kleinen Dienst nachschlagewerk.exe (MCP) auf den Index zu:
-//   library_search, library_read, library_list, pdf_to_markdown.
+//   library_search, library_read, library_list, pdf_to_markdown, pdf_to_html.
 
 using System;
 using System.Collections.Generic;
@@ -69,7 +69,7 @@ namespace ModellStarter
             z.Margin = new Padding(0, 0, 0, S(10));
             Label zt = Design.Text("Nachschlagen für Claude Code", 14, Design.Tinte, true);
             z.Controls.Add(zt, 0, 0);
-            Label zh = Design.Text("Werkzeuge library_search, library_read, library_list und pdf_to_markdown. Fragt = Claude Code fragt vor jedem Zugriff.", 13, Design.Gedaempft, false);
+            Label zh = Design.Text("Werkzeuge library_search, library_read, library_list, pdf_to_markdown und pdf_to_html. Fragt = Claude Code fragt vor jedem Zugriff.", 13, Design.Gedaempft, false);
             zh.MaximumSize = new Size(S(640), 0);
             z.Controls.Add(zh, 0, 1);
             nStufe = Wahl.Liste(new Wahl("aus", "Aus"), new Wahl("fragt", "Fragt"), new Wahl("erlaubt", "Erlaubt"));

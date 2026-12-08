@@ -1,5 +1,26 @@
-Modell-Starter (Version 1.9.10)
+Modell-Starter (Version 1.9.11)
 ========================================
+
+Neu in 1.9.11: PDF mit Gestaltung als HTML, Projekte als ZIP
+
+- Nachschlagewerk: Claude Code hat das neue Werkzeug pdf_to_html. Es
+  wandelt eine PDF in HTML um und behält dabei das Aussehen: Position
+  jedes Textstücks, Schriften, Größen, Farben und je Seite ein
+  Hintergrundbild mit Grafiken und Bildern. Damit kann Claude Code
+  z. B. eine Vorlage, ein Formular oder ein Datenblatt im selben
+  Aussehen nachbauen. Ergebnis im Arbeitsordner unter <Name>-html\,
+  auf Wunsch nur bestimmte Seiten.
+- Für den Inhalt bleibt pdf_to_markdown die bessere Wahl: Das HTML
+  braucht ein Vielfaches an Tokens und füllt den Kontext schnell.
+  Nutzt Poppler (pdftohtml), das mit "PDF-Werkzeug installieren"
+  schon dabei ist.
+- Reiter "Claude Code", Karte "Projekt": "Als ZIP exportieren ..."
+  packt den Projektordner mit allen Claude-Code-Sitzungen des Projekts
+  in eine ZIP-Datei (ohne node_modules und .venv). "ZIP importieren ..."
+  holt sie auf einem anderen PC herein und schreibt die Pfade in den
+  Sitzungen auf den neuen Ordner um, danach geht es mit "Letzte Sitzung
+  fortsetzen" weiter. Gibt es das Projekt dort schon, gewinnt je Datei
+  der neuere Stand.
 
 Neu in 1.9.10: Projektordner aus dem Terminal öffnen
 
@@ -368,7 +389,7 @@ Nachschlagewerk (Reiter "Gedächtnis", Karte unten)
   Danach liest "Indexieren" nur neue und geänderte Dateien.
 - Claude Code bekommt dafür den kleinen Dienst nachschlagewerk.exe
   (baut build.cmd mit) mit den Werkzeugen library_search, library_read,
-  library_list und pdf_to_markdown. Antworten mit Dateiname und Seite.
+  library_list, pdf_to_markdown und pdf_to_html. Antworten mit Dateiname und Seite.
 - Stufe Aus / Fragt / Erlaubt. "Probesuche" testet direkt im Starter.
 - Gescannte PDFs ohne Text werden gemeldet und mit der Texterkennung
   (ab 1.7) automatisch durchsuchbar.
@@ -378,6 +399,7 @@ PDF in Markdown
   Überschriften und Seitenmarken (<!-- Seite 12 -->) neben die PDF oder
   in einen gewählten Ordner. Das lesen Modelle schneller und genauer.
 - Claude Code kann das bei Bedarf auch selbst (pdf_to_markdown).
+- Mit Gestaltung: pdf_to_html (ab 1.9.11), siehe dort.
 - Umgewandelte .md neben einer PDF zählt das Nachschlagewerk nicht doppelt.
 
 Neu in 1.4: Reiter Gedächtnis (Langzeitgedächtnis und Vorlagen)

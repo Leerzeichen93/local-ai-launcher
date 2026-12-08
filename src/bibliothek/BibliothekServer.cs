@@ -1,10 +1,11 @@
 // BibliothekServer.cs
 // nachschlagewerk.exe: MCP-Server (stdio, JSON-RPC 2.0) für Claude Code. Durchsucht den PDF-Ordner,
-// den der Starter indexiert hat, und wandelt PDFs bei Bedarf in Markdown um. Werkzeuge:
+// den der Starter indexiert hat, und wandelt PDFs bei Bedarf in Markdown (oder mit Gestaltung in HTML) um. Werkzeuge:
 //   library_search   Volltextsuche, Treffer mit Datei, Seite und Auszug
 //   library_read     Seiten eines Dokuments als Markdown lesen
 //   library_list     Dokumente auflisten
 //   pdf_to_markdown  eine PDF in eine .md-Datei umwandeln (geht auch gleich in den Index)
+//   pdf_to_html      eine PDF mit Gestaltung (Positionen, Schriften, Farben, Seitenbilder) in HTML umwandeln
 // Einstellungen über Umgebungsvariablen: NSW_INDEX, NSW_ORDNER, NSW_PDFTOTEXT.
 // Wird von build.cmd als eigene Konsolen-Datei gebaut (zusammen mit src\Bibliothek.cs und src\Sqlite.cs).
 // Der Index liegt in NSW_INDEX\nachschlagewerk.db (SQLite FTS5) und wird je Anfrage frisch gelesen,
@@ -93,6 +94,8 @@ namespace ModellStarter
                             new object[0], Feld("filter", "string", "Optional: only files whose path contains this text")),
                         Werkzeug("pdf_to_markdown", "Convert a PDF file to a Markdown (.md) file that is faster to read. The result is also added to the library index. Returns the path of the .md file.",
                             new object[] { "path" }, Feld("path", "string", "PDF path (absolute, relative to the working folder, or a file name from the library)"), Feld("output", "string", "Optional: path of the .md file to write (default: same name in the working folder)")),
+                        Werkzeug("pdf_to_html", "Convert a PDF to HTML that keeps the layout: text positions, fonts, sizes, colors, plus one background image per page with graphics and pictures. Use this only when the design matters, e.g. to rebuild a document, form or template in the same look. For the content of a PDF use pdf_to_markdown or library_read instead: the HTML needs several times more tokens. Returns the path of the .html file; read it (or only the pages you need) and open the page images to see the design.",
+                            new object[] { "path" }, Feld("path", "string", "PDF path (absolute, relative to the working folder, or a file name from the library)"), Feld("output", "string", "Optional: path of the .html file to write (default: folder '<name>-html' in the working folder)"), Feld("first_page", "integer", "Optional: first page to convert (default 1)"), Feld("last_page", "integer", "Optional: last page to convert (default: last page)"), Feld("images", "boolean", "Optional: also write the page background images (default true)")),
                     } } });
                     break;
                 case "tools/call":
@@ -107,6 +110,7 @@ namespace ModellStarter
                         else if (name == "library_read") text = Lesen(Str(a, "file"), Zahl(a, "page", 1, 1, 100000), Zahl(a, "pages", 1, 1, 5));
                         else if (name == "library_list") text = Liste(Str(a, "filter"));
                         else if (name == "pdf_to_markdown") text = Umwandeln(Str(a, "path"), Str(a, "output"));
+                        else if (name == "pdf_to_html") text = ZuHtml(Str(a, "path"), Str(a, "output"), Zahl(a, "first_page", 0, 0, 100000), Zahl(a, "last_page", 0, 0, 100000), Str(a, "images").ToLowerInvariant() != "false");
                         else { Fehler(id, -32602, "Unknown tool: " + name); return; }
                     }
                     catch (Exception ex) { text = "Fehler: " + ex.Message; fehler = true; }
@@ -187,6 +191,106 @@ namespace ModellStarter
             return "Umgewandelt: " + voll + "\nMarkdown: " + ziel + " (" + seiten + " Seiten, Seiten mit <!-- Seite N --> markiert)"
                 + (ohne ? "\nHinweis: Die PDF enthält kaum Text (wohl gescannt). Liegt sie im Nachschlagewerk-Ordner, macht die Texterkennung des Starters sie durchsuchbar." : "")
                 + (imIndex ? "\nIm Nachschlagewerk durchsuchbar." : "");
+        }
+
+        // PDF mit Gestaltung nach HTML (pdftohtml aus Poppler, liegt neben pdftotext)
+        static string ZuHtml(string pfad, string ziel, int von, int bis, bool bilder)
+        {
+            if (pfad.Length == 0) throw new Exception("Pfad fehlt.");
+            string voll = Path.IsPathRooted(pfad) ? pfad : Path.GetFullPath(pfad);
+            if (!File.Exists(voll) && ordner.Length > 0 && File.Exists(Path.Combine(ordner, pfad))) voll = Path.Combine(ordner, pfad);
+            if (!File.Exists(voll))
+            {
+                // Name aus der Bibliothek
+                BibDokument d = null;
+                try { Laden(); d = Bibliothek.DokumentFinden(index, pfad); } catch { }
+                string dp = d == null ? null : (Path.IsPathRooted(d.Anzeige) ? d.Anzeige : Path.Combine(ordner, d.Anzeige));
+                if (dp == null || !dp.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) || !File.Exists(Bibliothek.Lang(dp))) throw new Exception("PDF nicht gefunden: " + pfad);
+                voll = dp;
+            }
+            string exe = PdftohtmlFinden();
+            if (exe == null) throw new Exception("pdftohtml fehlt. Im Starter unter „Nachschlagewerk“ auf „PDF-Werkzeug installieren“ drücken.");
+
+            string name = Path.GetFileNameWithoutExtension(voll);
+            if (ziel.Length == 0) ziel = Path.Combine(Environment.CurrentDirectory, name + "-html", name + ".html");
+            else if (!Path.IsPathRooted(ziel)) ziel = Path.GetFullPath(ziel);
+            if (!ziel.EndsWith(".html", StringComparison.OrdinalIgnoreCase) && !ziel.EndsWith(".htm", StringComparison.OrdinalIgnoreCase)) ziel += ".html";
+            string zo = Path.GetDirectoryName(ziel);
+            if (!string.IsNullOrEmpty(zo)) Directory.CreateDirectory(zo);
+
+            // pdftohtml mag keine sehr langen Pfade: dann über kurze Namen im Temp-Ordner
+            string quelle = voll, ausgabe = ziel, tmpOrdner = null;
+            if (voll.Length >= 240 || ziel.Length >= 200)
+            {
+                tmpOrdner = Path.Combine(Path.GetTempPath(), "nsw-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(tmpOrdner);
+                quelle = Path.Combine(tmpOrdner, "q.pdf");
+                File.Copy(Bibliothek.Lang(voll), quelle, true);
+                ausgabe = Path.Combine(tmpOrdner, "aus", name.Length > 40 ? name.Substring(0, 40) : name) + ".html";
+                Directory.CreateDirectory(Path.GetDirectoryName(ausgabe));
+            }
+            try
+            {
+                StringBuilder arg = new StringBuilder("-q -c -s -noframes -enc UTF-8 -nodrm");
+                if (von > 0) arg.Append(" -f " + von);
+                if (bis > 0) arg.Append(" -l " + bis);
+                if (!bilder) arg.Append(" -i");
+                arg.Append(" \"" + quelle + "\" \"" + ausgabe + "\"");
+                System.Diagnostics.ProcessStartInfo psi = new System.Diagnostics.ProcessStartInfo(exe, arg.ToString());
+                psi.UseShellExecute = false;
+                psi.CreateNoWindow = true;
+                psi.RedirectStandardError = true;
+                psi.RedirectStandardOutput = true;
+                using (System.Diagnostics.Process p = System.Diagnostics.Process.Start(psi))
+                {
+                    p.StandardOutput.ReadToEndAsync();
+                    string fehler = p.StandardError.ReadToEnd();
+                    if (!p.WaitForExit(300000)) { try { p.Kill(); } catch { } throw new Exception("Zeitüberschreitung beim Umwandeln der PDF."); }
+                    if (!File.Exists(ausgabe)) throw new Exception("PDF ließ sich nicht umwandeln: " + fehler.Trim());
+                }
+                List<string> dateien = new List<string>();
+                if (tmpOrdner != null)
+                {
+                    // Ergebnis an den gewünschten Ort; Bildnamen im HTML passen, weil sie relativ sind
+                    string basisAlt = Path.GetFileNameWithoutExtension(ausgabe), basisNeu = Path.GetFileNameWithoutExtension(ziel);
+                    foreach (string f in Directory.GetFiles(Path.GetDirectoryName(ausgabe)))
+                    {
+                        string fn = Path.GetFileName(f);
+                        if (f == ausgabe) continue;
+                        string neu = Path.Combine(zo, fn.StartsWith(basisAlt) ? basisNeu + fn.Substring(basisAlt.Length) : fn);
+                        File.Copy(f, Bibliothek.Lang(neu), true);
+                    }
+                    string html = File.ReadAllText(ausgabe, Encoding.UTF8).Replace("src=\"" + basisAlt, "src=\"" + basisNeu);
+                    File.WriteAllText(Bibliothek.Lang(ziel), html, new UTF8Encoding(false));
+                }
+                int seiten = 0, bildzahl = 0;
+                string inhalt = File.ReadAllText(Bibliothek.Lang(ziel), Encoding.UTF8);
+                for (int i = inhalt.IndexOf("<!-- Page "); i >= 0; i = inhalt.IndexOf("<!-- Page ", i + 1)) seiten++;
+                string bn = Path.GetFileNameWithoutExtension(ziel);
+                foreach (string f in Directory.GetFiles(zo, bn + "*.png")) bildzahl++;
+                foreach (string f in Directory.GetFiles(zo, bn + "*.jpg")) bildzahl++;
+                long tokens = inhalt.Length / 3;
+                return "Umgewandelt: " + voll + "\nHTML: " + ziel + " (" + seiten + (seiten == 1 ? " Seite, " : " Seiten, ") + (inhalt.Length / 1024) + " KB, etwa " + tokens.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("de-DE")) + " Tokens)"
+                    + (bildzahl > 0 ? "\nSeitenbilder: " + bildzahl + " Dateien " + bn + "NNN.png im selben Ordner (Hintergrund je Seite mit Grafiken und Bildern)" : "")
+                    + "\nAufbau: je Seite ein <div> mit festen Maßen, Text als <p> mit absoluter Position (top/left in px), Schriften und Farben als CSS-Klassen .ftNN."
+                    + (tokens > 30000 ? "\nHinweis: groß. Nur die nötigen Seiten lesen (Abschnitte beginnen mit <!-- Page N -->) oder mit first_page/last_page umwandeln." : "");
+            }
+            finally { if (tmpOrdner != null) try { Directory.Delete(tmpOrdner, true); } catch { } }
+        }
+
+        static string PdftohtmlFinden()
+        {
+            string exe = Path.DirectorySeparatorChar == '\\' ? "pdftohtml.exe" : "pdftohtml";
+            if (pdftotext.Length > 0)
+            {
+                string f = Path.Combine(Path.GetDirectoryName(pdftotext) ?? "", exe);
+                if (File.Exists(f)) return f;
+            }
+            foreach (string d in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
+            {
+                try { string f = Path.Combine(d.Trim().Trim('"'), exe); if (d.Trim().Length > 0 && File.Exists(f)) return f; } catch { }
+            }
+            return File.Exists("/usr/bin/pdftohtml") ? "/usr/bin/pdftohtml" : null;
         }
 
         // ------------------------------------------------------------ JSON-Hilfen
