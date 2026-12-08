@@ -1,5 +1,21 @@
-Modell-Starter (Version 1.9.11)
+Modell-Starter (Version 1.9.12)
 ========================================
+
+Neu in 1.9.12: Poppler unter den Programmen
+
+- Reiter "Werkzeuge", Karte "Programme auf diesem Rechner": Poppler
+  (die PDF-Werkzeuge) hat jetzt eine eigene Zeile mit Aus / Fragt /
+  Erlaubt, wie Android Studio oder ffmpeg. Dazu gehören pdftotext,
+  pdftohtml, pdftoppm, pdftocairo, pdfinfo, pdfimages, pdffonts,
+  pdfunite, pdfseparate, pdfattach und pdfdetach.
+- Der Ordner werkzeuge\poppler kommt beim Start in den Suchpfad von
+  Claude Code. Claude Code kann die Programme damit auch direkt
+  aufrufen, z. B. pdftoppm für Seiten als Bilder.
+- Ist Poppler schon über "PDF-Werkzeug installieren" (Reiter
+  "Gedächtnis", Nachschlagewerk) da, erscheint es beim nächsten Start
+  von selbst, ohne "Erneut suchen".
+- Die Umwandlung PDF -> HTML selbst bleibt ein Werkzeug für Claude Code
+  (pdf_to_html, ab 1.9.11): einfach im Chat darum bitten.
 
 Neu in 1.9.11: PDF mit Gestaltung als HTML, Projekte als ZIP
 
