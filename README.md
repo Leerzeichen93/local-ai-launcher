@@ -6,7 +6,7 @@ Windows-Oberfläche zum Starten lokaler Sprachmodelle mit **llama.cpp** (`llama-
 
 Erstellt mit Unterstützung von **Claude Opus 5.5** (Anthropic).
 
-Aktueller Stand: **Version 1.9.12** (Änderungen siehe [LIESMICH.txt](LIESMICH.txt)).
+Aktueller Stand: **Version 1.9.13** (Änderungen siehe [LIESMICH.txt](LIESMICH.txt)).
 
 ## Funktionen
 
@@ -16,6 +16,7 @@ Aktueller Stand: **Version 1.9.12** (Änderungen siehe [LIESMICH.txt](LIESMICH.t
 - **Werkzeuge**: festlegen, welche Werkzeuge die KI nutzen darf (aus / fragt / erlaubt), Websuche über SearXNG.
 - **Gedächtnis und Nachschlagewerk**: eigene PDFs (Normen, Fachliteratur) als durchsuchbare Bibliothek (SQLite-Volltextsuche, PDF→Markdown, Texterkennung mit Tesseract), als MCP-Dienst für Claude Code.
 - **Benchmark**: Aufgabenpakete über mehrere Modelle und Durchläufe, Ergebnisse als CSV.
+- **Training**: eigene Modelle mit [Unsloth Studio](https://unsloth.ai/docs/get-started/unsloth-studio) nachtrainieren (LoRA/QLoRA): installieren, starten und öffnen aus dem Starter, Übersicht, welche Modellgrößen auf die Grafikkarte passen.
 - **Log** und **Hilfe** (F1, Fragezeichen an jeder Einstellung).
 
 ## Einrichten

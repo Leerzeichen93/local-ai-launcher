@@ -1,5 +1,36 @@
-Modell-Starter (Version 1.9.12)
+Modell-Starter (Version 1.9.13)
 ========================================
+
+Neu in 1.9.13: Training mit Unsloth Studio, Kontext frei bis "Maximum"
+
+- Neuer Reiter "Training": Modelle mit eigenen Daten nachtrainieren
+  (Feintuning mit LoRA/QLoRA) in Unsloth Studio, im Browser und ganz
+  auf diesem Rechner.
+  - "Installieren" führt das offizielle Skript von unsloth.ai in
+    einem eigenen Fenster aus (mehrere GB, 10 bis 30 Minuten). Fehlt
+    Git, wird es vorher über winget installiert. Derselbe Knopf heißt
+    danach "Aktualisieren".
+  - "Starten und öffnen" startet Unsloth Studio auf einem freien Port
+    ab 8888 (nur für diesen Rechner, eigenes Fenster in der
+    Taskleiste) und öffnet den Browser. Beim ersten Öffnen legt
+    Unsloth Studio ein eigenes Passwort fest.
+  - Läuft der Modell-Server noch, bietet der Starter an, ihn
+    anzuhalten, damit der Grafikspeicher fürs Training frei ist.
+  - Eine Tabelle zeigt, welche Modellgrößen auf die Grafikkarte
+    passen. Bei 6 GB: 1 bis 4 Milliarden Parameter gut, 7 Milliarden
+    knapp, größere nicht.
+  - Fertige Modelle in Unsloth Studio als GGUF exportieren und in den
+    Modellordner legen. Dann laufen sie hier wie jedes andere Modell.
+- Kontext: Die Liste bietet jetzt "Maximum". Der Starter rechnet den
+  größten Kontext aus, der mit den übrigen Einstellungen in Grafik-
+  und Arbeitsspeicher zusammen passt (höchstens die trainierte Länge
+  des Modells), und gibt ihn an Server und Claude Code. Jede andere
+  Zahl lässt sich weiterhin frei eintippen.
+- pdf_to_html schreibt jetzt je Seite eine eigene Datei
+  (<Name>-html\seite-001.html, seite-002.html … plus index.html). Die
+  Gestaltung bleibt, und Claude Code liest nur die Seiten, die es
+  braucht, statt einer riesigen Datei. Das spart etwa die Hälfte der
+  Token und der Kontext läuft nicht mehr über.
 
 Neu in 1.9.12: Poppler unter den Programmen
 
