@@ -5,7 +5,7 @@
 //   library_read     Seiten eines Dokuments als Markdown lesen
 //   library_list     Dokumente auflisten
 //   pdf_to_markdown  eine PDF in eine .md-Datei umwandeln (geht auch gleich in den Index)
-//   pdf_to_html      eine PDF mit Gestaltung (Positionen, Schriften, Farben, Seitenbilder) in HTML umwandeln
+//   pdf_to_html      eine PDF mit Gestaltung (Positionen, Schriften, Farben, Seitenbilder) in HTML umwandeln, je Seite eine Datei (HtmlSeiten.cs)
 // Einstellungen über Umgebungsvariablen: NSW_INDEX, NSW_ORDNER, NSW_PDFTOTEXT.
 // Wird von build.cmd als eigene Konsolen-Datei gebaut (zusammen mit src\Bibliothek.cs und src\Sqlite.cs).
 // Der Index liegt in NSW_INDEX\nachschlagewerk.db (SQLite FTS5) und wird je Anfrage frisch gelesen,
@@ -94,8 +94,8 @@ namespace ModellStarter
                             new object[0], Feld("filter", "string", "Optional: only files whose path contains this text")),
                         Werkzeug("pdf_to_markdown", "Convert a PDF file to a Markdown (.md) file that is faster to read. The result is also added to the library index. Returns the path of the .md file.",
                             new object[] { "path" }, Feld("path", "string", "PDF path (absolute, relative to the working folder, or a file name from the library)"), Feld("output", "string", "Optional: path of the .md file to write (default: same name in the working folder)")),
-                        Werkzeug("pdf_to_html", "Convert a PDF to HTML that keeps the layout: text positions, fonts, sizes, colors, plus one background image per page with graphics and pictures. Use this only when the design matters, e.g. to rebuild a document, form or template in the same look. For the content of a PDF use pdf_to_markdown or library_read instead: the HTML needs several times more tokens. Returns the path of the .html file; read it (or only the pages you need) and open the page images to see the design.",
-                            new object[] { "path" }, Feld("path", "string", "PDF path (absolute, relative to the working folder, or a file name from the library)"), Feld("output", "string", "Optional: path of the .html file to write (default: folder '<name>-html' in the working folder)"), Feld("first_page", "integer", "Optional: first page to convert (default 1)"), Feld("last_page", "integer", "Optional: last page to convert (default: last page)"), Feld("images", "boolean", "Optional: also write the page background images (default true)")),
+                        Werkzeug("pdf_to_html", "Convert a PDF to HTML that keeps the layout: text positions, fonts, sizes, colors, plus one background image per page with graphics and pictures. Use this only when the design matters, e.g. to rebuild a document, form or template in the same look. For the content of a PDF use pdf_to_markdown or library_read instead: the HTML needs several times more tokens. Writes one self-contained file per page (seite-001.html, seite-002.html, ...) with its background image (seite-001.png, ...) and returns the list of pages with their size in tokens. Read only the pages you need, one page per read.",
+                            new object[] { "path" }, Feld("path", "string", "PDF path (absolute, relative to the working folder, or a file name from the library)"), Feld("output", "string", "Optional: folder for the page files (default: '<name>-html' in the working folder)"), Feld("first_page", "integer", "Optional: first page to convert (default 1)"), Feld("last_page", "integer", "Optional: last page to convert (default: last page)"), Feld("images", "boolean", "Optional: also write the page background images (default true)")),
                     } } });
                     break;
                 case "tools/call":
@@ -193,7 +193,7 @@ namespace ModellStarter
                 + (imIndex ? "\nIm Nachschlagewerk durchsuchbar." : "");
         }
 
-        // PDF mit Gestaltung nach HTML (pdftohtml aus Poppler, liegt neben pdftotext)
+        // PDF mit Gestaltung nach HTML (pdftohtml aus Poppler, liegt neben pdftotext), eine Datei je Seite
         static string ZuHtml(string pfad, string ziel, int von, int bis, bool bilder)
         {
             if (pfad.Length == 0) throw new Exception("Pfad fehlt.");
@@ -212,25 +212,24 @@ namespace ModellStarter
             if (exe == null) throw new Exception("pdftohtml fehlt. Im Starter unter „Nachschlagewerk“ auf „PDF-Werkzeug installieren“ drücken.");
 
             string name = Path.GetFileNameWithoutExtension(voll);
-            if (ziel.Length == 0) ziel = Path.Combine(Environment.CurrentDirectory, name + "-html", name + ".html");
-            else if (!Path.IsPathRooted(ziel)) ziel = Path.GetFullPath(ziel);
-            if (!ziel.EndsWith(".html", StringComparison.OrdinalIgnoreCase) && !ziel.EndsWith(".htm", StringComparison.OrdinalIgnoreCase)) ziel += ".html";
-            string zo = Path.GetDirectoryName(ziel);
-            if (!string.IsNullOrEmpty(zo)) Directory.CreateDirectory(zo);
-
-            // pdftohtml mag keine sehr langen Pfade: dann über kurze Namen im Temp-Ordner
-            string quelle = voll, ausgabe = ziel, tmpOrdner = null;
-            if (voll.Length >= 240 || ziel.Length >= 200)
+            // Ziel ist ein Ordner; eine angegebene .html-Datei zählt als „Ordner mit diesem Namen“
+            if (ziel.Length == 0) ziel = Path.Combine(Environment.CurrentDirectory, name + "-html");
+            else
             {
-                tmpOrdner = Path.Combine(Path.GetTempPath(), "nsw-" + Guid.NewGuid().ToString("N"));
-                Directory.CreateDirectory(tmpOrdner);
-                quelle = Path.Combine(tmpOrdner, "q.pdf");
-                File.Copy(Bibliothek.Lang(voll), quelle, true);
-                ausgabe = Path.Combine(tmpOrdner, "aus", name.Length > 40 ? name.Substring(0, 40) : name) + ".html";
-                Directory.CreateDirectory(Path.GetDirectoryName(ausgabe));
+                if (!Path.IsPathRooted(ziel)) ziel = Path.GetFullPath(ziel);
+                if (ziel.EndsWith(".html", StringComparison.OrdinalIgnoreCase) || ziel.EndsWith(".htm", StringComparison.OrdinalIgnoreCase))
+                    ziel = Path.Combine(Path.GetDirectoryName(ziel) ?? "", Path.GetFileNameWithoutExtension(ziel));
             }
+            Directory.CreateDirectory(ziel);
+
+            // pdftohtml arbeitet im Temp-Ordner mit kurzen Namen (lange Pfade, Sonderzeichen)
+            string tmpOrdner = Path.Combine(Path.GetTempPath(), "nsw-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tmpOrdner);
             try
             {
+                string quelle = Path.Combine(tmpOrdner, "q.pdf");
+                File.Copy(Bibliothek.Lang(voll), quelle, true);
+                string ausgabe = Path.Combine(tmpOrdner, "s.html");
                 StringBuilder arg = new StringBuilder("-q -c -s -noframes -enc UTF-8 -nodrm");
                 if (von > 0) arg.Append(" -f " + von);
                 if (bis > 0) arg.Append(" -l " + bis);
@@ -248,34 +247,31 @@ namespace ModellStarter
                     if (!p.WaitForExit(300000)) { try { p.Kill(); } catch { } throw new Exception("Zeitüberschreitung beim Umwandeln der PDF."); }
                     if (!File.Exists(ausgabe)) throw new Exception("PDF ließ sich nicht umwandeln: " + fehler.Trim());
                 }
-                List<string> dateien = new List<string>();
-                if (tmpOrdner != null)
+
+                // alte Seiten eines früheren Laufs wegräumen, damit nichts Veraltetes liegen bleibt
+                foreach (string f in Directory.GetFiles(ziel, "seite-*.*")) { try { File.Delete(f); } catch { } }
+                List<HtmlSeite> seiten = HtmlSeiten.Zerlegen(ausgabe, ziel, name);
+                if (seiten.Count == 0) throw new Exception("pdftohtml hat keine Seiten geliefert.");
+
+                System.Globalization.CultureInfo de = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+                long summe = 0, groesste = 0;
+                StringBuilder liste = new StringBuilder();
+                foreach (HtmlSeite s in seiten)
                 {
-                    // Ergebnis an den gewünschten Ort; Bildnamen im HTML passen, weil sie relativ sind
-                    string basisAlt = Path.GetFileNameWithoutExtension(ausgabe), basisNeu = Path.GetFileNameWithoutExtension(ziel);
-                    foreach (string f in Directory.GetFiles(Path.GetDirectoryName(ausgabe)))
-                    {
-                        string fn = Path.GetFileName(f);
-                        if (f == ausgabe) continue;
-                        string neu = Path.Combine(zo, fn.StartsWith(basisAlt) ? basisNeu + fn.Substring(basisAlt.Length) : fn);
-                        File.Copy(f, Bibliothek.Lang(neu), true);
-                    }
-                    string html = File.ReadAllText(ausgabe, Encoding.UTF8).Replace("src=\"" + basisAlt, "src=\"" + basisNeu);
-                    File.WriteAllText(Bibliothek.Lang(ziel), html, new UTF8Encoding(false));
+                    long t = s.Zeichen / 3;
+                    summe += t; groesste = Math.Max(groesste, t);
+                    liste.Append(s.Datei + " (~" + t.ToString("N0", de) + " Tokens): " + s.Anfang + "\n");
                 }
-                int seiten = 0, bildzahl = 0;
-                string inhalt = File.ReadAllText(Bibliothek.Lang(ziel), Encoding.UTF8);
-                for (int i = inhalt.IndexOf("<!-- Page "); i >= 0; i = inhalt.IndexOf("<!-- Page ", i + 1)) seiten++;
-                string bn = Path.GetFileNameWithoutExtension(ziel);
-                foreach (string f in Directory.GetFiles(zo, bn + "*.png")) bildzahl++;
-                foreach (string f in Directory.GetFiles(zo, bn + "*.jpg")) bildzahl++;
-                long tokens = inhalt.Length / 3;
-                return "Umgewandelt: " + voll + "\nHTML: " + ziel + " (" + seiten + (seiten == 1 ? " Seite, " : " Seiten, ") + (inhalt.Length / 1024) + " KB, etwa " + tokens.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("de-DE")) + " Tokens)"
-                    + (bildzahl > 0 ? "\nSeitenbilder: " + bildzahl + " Dateien " + bn + "NNN.png im selben Ordner (Hintergrund je Seite mit Grafiken und Bildern)" : "")
-                    + "\nAufbau: je Seite ein <div> mit festen Maßen, Text als <p> mit absoluter Position (top/left in px), Schriften und Farben als CSS-Klassen .ftNN."
-                    + (tokens > 30000 ? "\nHinweis: groß. Nur die nötigen Seiten lesen (Abschnitte beginnen mit <!-- Page N -->) oder mit first_page/last_page umwandeln." : "");
+                string kopf = "Umgewandelt: " + voll + "\nOrdner: " + ziel + "\n" + seiten.Count + (seiten.Count == 1 ? " Seite" : " Seiten")
+                    + ", je Seite eine Datei seite-NNN.html (zusammen etwa " + summe.ToString("N0", de) + " Tokens, größte Seite etwa " + groesste.ToString("N0", de) + ")."
+                    + (bilder ? "\nZu jeder Seite gehört das Hintergrundbild seite-NNN.png mit Linien, Flächen, Grafiken und Bildern. Fehlt Text im HTML (z. B. Ziffern), steckt er dort im Bild." : "")
+                    + "\nAufbau: <div class=\"seite\"> mit fester Größe, jedes Textstück als <p> mit absoluter Position (top/left in px), Schrift, Größe und Farbe als CSS-Klasse .fN im <style> derselben Datei. index.html listet alle Seiten."
+                    + "\nImmer nur eine Seite auf einmal lesen, ganze Datei (keine Teilstücke), und nur die Seiten, die gebraucht werden.\n\n";
+                string l = liste.ToString();
+                if (l.Length > 12000) l = l.Substring(0, 12000) + "… (weitere Seiten in index.html)\n";
+                return kopf + l.TrimEnd();
             }
-            finally { if (tmpOrdner != null) try { Directory.Delete(tmpOrdner, true); } catch { } }
+            finally { try { Directory.Delete(tmpOrdner, true); } catch { } }
         }
 
         static string PdftohtmlFinden()

@@ -38,7 +38,7 @@ if errorlevel 1 (
   echo und build.cmd noch einmal starten. Der Starter selbst funktioniert trotzdem.
 )
 rem Nachschlagewerk fuer Claude Code (Suche in den eigenen PDFs), eigene Konsolen-Datei
-"%CSC%" /nologo /target:exe /platform:x64 /optimize+ /codepage:65001 /out:nachschlagewerk.exe /r:System.dll /r:System.Web.Extensions.dll src\bibliothek\BibliothekServer.cs src\Bibliothek.cs src\Sqlite.cs
+"%CSC%" /nologo /target:exe /platform:x64 /optimize+ /codepage:65001 /out:nachschlagewerk.exe /r:System.dll /r:System.Web.Extensions.dll src\bibliothek\BibliothekServer.cs src\bibliothek\HtmlSeiten.cs src\Bibliothek.cs src\Sqlite.cs
 if errorlevel 1 (
   if not exist nachschlagewerk.exe if exist nachschlagewerk.exe.alt ren nachschlagewerk.exe.alt nachschlagewerk.exe
   echo.
