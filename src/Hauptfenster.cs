@@ -138,7 +138,7 @@ namespace ModellStarter
             Label name = Design.Text("Modell-Starter", 17, Design.Tinte, true);
             name.Location = new Point(S(82), S(20));
 
-            reiter = new Reiterleiste("Server", "Chat", "Claude Code", "Terminal", "Werkzeuge", "Gedächtnis", "Benchmark", "Log", "Hilfe");
+            reiter = new Reiterleiste("Server", "Chat", "Claude Code", "Terminal", "Werkzeuge", "Gedächtnis", "Benchmark", "Training", "Log", "Hilfe");
             reiter.Location = new Point(S(260), 0);
             reiter.Gewechselt += SeiteZeigen;
 
@@ -396,7 +396,12 @@ namespace ModellStarter
                     if (!string.IsNullOrEmpty(z.Ordner) && string.Equals(Path.GetFullPath(z.Ordner).TrimEnd('\\', '/'), voll, StringComparison.OrdinalIgnoreCase)) return true;
                 return false;
             };
-            seiten = new Control[] { einstellungsSeite, chatSeite, claudeSeite, terminalSeite, werkzeugSeite, gedaechtnisSeite, benchmarkSeite, logSeite, new HilfeSeite() };
+            trainingSeite = new TrainingSeite(konfig);
+            trainingSeite.VramGesamtGb = delegate { return speicher.VramGesamt; };
+            trainingSeite.ServerLaeuft = delegate { return server.Laeuft; };
+            trainingSeite.ServerStoppen = delegate { server.Stoppen(); };
+            trainingSeite.ModellOrdner = delegate { return konfig.ModelleOrdner; };
+            seiten = new Control[] { einstellungsSeite, chatSeite, claudeSeite, terminalSeite, werkzeugSeite, gedaechtnisSeite, benchmarkSeite, trainingSeite, logSeite, new HilfeSeite() };
             foreach (Control c in seiten) { c.Dock = DockStyle.Fill; rechts.Controls.Add(c); }
             SeiteZeigen(0);
 
@@ -434,6 +439,7 @@ namespace ModellStarter
 
         WerkzeugSeite werkzeugSeite;
         GedaechtnisSeite gedaechtnisSeite;
+        TrainingSeite trainingSeite;
         ChatSeite chatSeite;
         TerminalSeite terminalSeite;
         SitzungsKarte sitzungsKarte;
@@ -692,7 +698,7 @@ namespace ModellStarter
         // F1 öffnet überall die Hilfe
         protected override bool ProcessCmdKey(ref Message msg, Keys taste)
         {
-            if (taste == Keys.F1) { SeiteZeigen(8); return true; }
+            if (taste == Keys.F1) { SeiteZeigen(9); return true; }
             return base.ProcessCmdKey(ref msg, taste);
         }
 
@@ -700,7 +706,7 @@ namespace ModellStarter
         {
             for (int i = 0; i < seiten.Length; i++) seiten[i].Visible = i == nr;
             // Im Benchmark wählt man die Modelle dort; die linke Liste macht Platz
-            if (modellKarte != null) { bool liste = nr != 1 && nr != 3 && nr != 6 && nr != 8; modellKarte.Visible = liste; modellAbstand.Visible = liste; }
+            if (modellKarte != null) { bool liste = nr != 1 && nr != 3 && nr != 6 && nr != 7 && nr != 9; modellKarte.Visible = liste; modellAbstand.Visible = liste; }
             if (reiter != null && reiter.Gewaehlt != nr) reiter.Gewaehlt = nr;
             if (nr == 3 && terminalSeite != null) terminalSeite.ProjektGewechselt();
             if (nr == 2) { ClaudeInfoAktualisieren(); if (projektKarte != null) projektKarte.Fuellen(); if (sitzungsKarte != null) { sitzungsKarte.Aktualisieren(); } }
@@ -1015,7 +1021,7 @@ namespace ModellStarter
                 ClaudeStarter.Token = "local";
                 BenchmarkLauf.Schluessel = null;
                 server.Starten(konfig.LlamaServerExe, Argumente(), konfig.LlamaOrdner, aktuellesModell.Name, e.Port, konfig.LogOrdner);
-                if (fragen) SeiteZeigen(7);
+                if (fragen) SeiteZeigen(8);
             }
             catch (Exception ex)
             {
@@ -1062,7 +1068,7 @@ namespace ModellStarter
                 string ordner = Path.GetDirectoryName(exe);
                 server.Starten(exe, e.Argumente(), ordner, e.Name, e.Port, konfig.LogOrdner, "strata",
                     "http://127.0.0.1:" + e.Port + "/v1/models", schluessel, delegate { Strata.Stoppen(exe); });
-                if (fragen) SeiteZeigen(7);
+                if (fragen) SeiteZeigen(8);
             }
             catch (Exception ex)
             {
