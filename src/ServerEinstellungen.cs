@@ -14,6 +14,7 @@ namespace ModellStarter
     {
         // Speicher und GPU
         public int Kontext = 32768;
+        public bool KontextMax = false;          // „Maximum“: Kontext berechnet der Starter aus Speicher und Modell (Kontext = letzter Wert)
         public bool GpuAuto = true;
         public int GpuSchichten = 99;
         public bool CpuMoeAn = false;
@@ -90,7 +91,7 @@ namespace ModellStarter
         public string Kurzfassung()
         {
             List<string> t = new List<string>();
-            t.Add("c " + Kontext);
+            t.Add("c " + Kontext + (KontextMax ? " (max)" : ""));
             t.Add("ngl " + (GpuAuto ? "auto" : GpuSchichten.ToString()));
             if (CpuMoeAn) t.Add("cpu-moe " + CpuMoe);
             t.Add("KV " + KvTyp);
@@ -157,6 +158,7 @@ namespace ModellStarter
             StringBuilder sb = new StringBuilder();
             sb.AppendLine("# Einstellungen des Modell-Starters. Kann im Editor geändert werden.");
             sb.AppendLine("kontext=" + Kontext);
+            sb.AppendLine("kontext_max=" + JaNein(KontextMax));
             sb.AppendLine("gpu_auto=" + JaNein(GpuAuto));
             sb.AppendLine("gpu_schichten=" + GpuSchichten);
             sb.AppendLine("cpu_moe_an=" + JaNein(CpuMoeAn));
@@ -190,6 +192,7 @@ namespace ModellStarter
             Dictionary<string, string> w = IniDatei.Lesen(pfad);
             ServerEinstellungen e = vorgabe;
             e.Kontext = Zahl(w, "kontext", e.Kontext, 512, 10000000);
+            e.KontextMax = Bool(w, "kontext_max", e.KontextMax);
             e.GpuAuto = Bool(w, "gpu_auto", e.GpuAuto);
             e.GpuSchichten = Zahl(w, "gpu_schichten", e.GpuSchichten, 0, 999);
             e.CpuMoeAn = Bool(w, "cpu_moe_an", e.CpuMoeAn);

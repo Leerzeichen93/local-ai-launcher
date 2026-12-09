@@ -161,7 +161,7 @@ namespace ModellStarter
             kontext.Font = Design.Schrift(14);
             kontext.Width = Design.S(160);
             kontext.Margin = new Padding(0, Design.S(4), Design.S(8), Design.S(4));
-            kontext.Items.AddRange(new object[] { "8192", "16384", "32768", "65536", "131072", "196608", "262144" });
+            kontext.Items.AddRange(new object[] { MaxText, "8192", "16384", "32768", "65536", "131072", "196608", "262144" });
             kontext.TextChanged += delegate { Melden(); };
             Label tokens = Design.Text("Tokens", 14, Design.Gedaempft, false);
             tokens.Margin = new Padding(0, Design.S(8), Design.S(12), 0);
@@ -169,7 +169,7 @@ namespace ModellStarter
             kontextHinweis.Margin = new Padding(0, Design.S(9), 0, 0);
             kvInfo = Design.Text("", 13, Design.Gedaempft, false);
             kvInfo.Margin = new Padding(0, Design.S(2), 0, 0);
-            Zeile(k, "Kontext (-c)", "Auswählen oder Zahl eintippen. Claude Code bekommt denselben Wert.", kontext, tokens, kontextHinweis, kvInfo);
+            Zeile(k, "Kontext (-c)", "Auswählen oder beliebige Zahl eintippen. „Maximum“ nimmt den größten Kontext, der in Grafik- und Arbeitsspeicher zusammen passt. Claude Code bekommt denselben Wert.", kontext, tokens, kontextHinweis, kvInfo);
 
             gpuAuto = NeuerSchalter("Automatisch verteilen");
             gpuSchichten = Regler(0, 200, 0, 1);   // Höchstwert folgt der Schichtzahl des Modells (Anzeigen)
@@ -349,7 +349,7 @@ namespace ModellStarter
                 schichtInfo.Text = "Schichtzahl des Modells unbekannt, höchstens 200.";
             }
 
-            kontext.Text = e.Kontext.ToString();
+            kontext.Text = e.KontextMax ? MaxText : e.Kontext.ToString();
             gpuAuto.Checked = e.GpuAuto;
             gpuSchichten.Wert = e.GpuSchichten;
             cpuMoeAn.Checked = e.CpuMoeAn;
@@ -389,7 +389,8 @@ namespace ModellStarter
         void Auslesen()
         {
             int k;
-            if (int.TryParse(kontext.Text.Replace(".", "").Trim(), out k) && k >= 512) e.Kontext = k;
+            e.KontextMax = IstMax();
+            if (!e.KontextMax && KontextZahl(out k)) e.Kontext = k;
             e.GpuAuto = gpuAuto.Checked;
             e.GpuSchichten = (int)gpuSchichten.Wert;
             e.CpuMoeAn = cpuMoeAn.Checked;
@@ -426,17 +427,67 @@ namespace ModellStarter
             temp.Enabled = topP.Enabled = topK.Enabled = minP.Enabled = samplingAn.Checked;
             vorlageHinweis.Visible = Modellliste.BrauchtEigeneVorlage(modellName) && !vorlageAn.Checked;
 
-            int k;
-            bool gueltig = int.TryParse(kontext.Text.Replace(".", "").Trim(), out k) && k >= 512;
+            int k = 0;
+            bool max = IstMax();
+            bool gueltig = max || KontextZahl(out k);
+            if (max) k = e != null ? e.Kontext : 0;
             kontext.ForeColor = gueltig ? Design.Tinte : Design.Schlecht;
             if (!gueltig)
-                kontextHinweis.Text = "Bitte eine ganze Zahl ab 512 eingeben.";
+                kontextHinweis.Text = "Bitte eine ganze Zahl ab 512 oder „Maximum“ eingeben.";
+            else if (max)
+                kontextHinweis.Text = maxHinweis;
             else if (e != null && e.Plaetze > 1)
                 kontextHinweis.Text = "≈ " + (k / 1024) + " K, je Platz " + (k / e.Plaetze / 1024) + " K";
             else
                 kontextHinweis.Text = "≈ " + (k / 1024) + " K";
             kontextHinweis.ForeColor = gueltig ? Design.Gedaempft : Design.Schlecht;
             SpeicherAnzeigen();
+        }
+
+        const string MaxText = "Maximum";
+        string maxHinweis = "";
+
+        bool IstMax()
+        {
+            string t = kontext.Text.Trim();
+            return t.Equals(MaxText, StringComparison.OrdinalIgnoreCase) || t.Equals("max", StringComparison.OrdinalIgnoreCase);
+        }
+
+        bool KontextZahl(out int k)
+        {
+            return int.TryParse(kontext.Text.Replace(".", "").Replace(" ", "").Trim(), out k) && k >= 512;
+        }
+
+        // „Maximum“: größten passenden Kontext ausrechnen und in die Einstellungen übernehmen,
+        // damit Serverstart und Claude Code denselben Wert bekommen. Liefert den Kontext für die Anzeige.
+        int MaximumRechnen(double vramGb, double ramGb)
+        {
+            if (modellInfo == null || modellInfo.KvKoepfe.Length == 0)
+            {
+                maxHinweis = "Modelldatei nicht lesbar: es bleibt der letzte Wert " + (e.Kontext / 1024) + " K.";
+                return e.Kontext;
+            }
+            int ub; if (!int.TryParse(Wahl.Lesen(ubatch), out ub)) ub = 0;
+            string grund;
+            int m = Gguf.MaximalerKontext(modellInfo, Wahl.Lesen(kvTyp), gpuAuto.Checked ? -1 : (int)gpuSchichten.Wert,
+                cpuMoeAn.Checked ? (int)cpuMoe.Wert : -1, ub,
+                vramGb > 0 ? (long)(vramGb * 1073741824.0) : 0, ramGb > 0 ? (long)(ramGb * 1073741824.0) : 0,
+                e.Plaetze, out grund);
+            if (m < 512)
+            {
+                maxHinweis = "Passt mit diesen Einstellungen gar nicht in den Speicher.";
+                return e.Kontext;
+            }
+            maxHinweis = "= " + (m / 1024) + " K" + (e.Plaetze > 1 ? ", je Platz " + (m / e.Plaetze / 1024) + " K" : "")
+                + (vramGb <= 0 && ramGb <= 0 ? " (Speicher noch nicht gemessen)" : ", begrenzt durch " + grund)
+                + (modellInfo.TrainKontext > 0 && grund != null && !grund.StartsWith("trainierte") ? " · trainiert " + (modellInfo.TrainKontext / 1024) + " K" : "");
+            if (m != e.Kontext)
+            {
+                e.Kontext = m;
+                if (!laden && Geaendert != null) Geaendert();
+            }
+            if (kontextHinweis.Text != maxHinweis) kontextHinweis.Text = maxHinweis;
+            return m;
         }
 
         long ExpertenGesamt() { long x = 0; foreach (long b in modellInfo.ExpertenBytes) x += b; return x; }
@@ -448,8 +499,11 @@ namespace ModellStarter
         public void SpeicherAnzeigen()
         {
             if (kvInfo == null) return;
-            int k;
-            if (modellInfo == null || !int.TryParse(kontext.Text.Replace(".", "").Trim(), out k) || k < 512)
+            int k = 0;
+            double vramGb = VramGesamtGb != null ? VramGesamtGb() : -1, ramGb = RamGesamtGb != null ? RamGesamtGb() : -1;
+            bool max = e != null && IstMax();
+            if (max) k = MaximumRechnen(vramGb, ramGb);
+            if (modellInfo == null || (!max && !KontextZahl(out k)) || k < 512)
             {
                 string t = modellInfo == null ? "Schätzung nicht möglich (Modelldatei nicht lesbar)." : "";
                 if (belegungsStand == t) return;
@@ -459,7 +513,6 @@ namespace ModellStarter
                 belegung.ForeColor = Design.Gedaempft;
                 return;
             }
-            double vramGb = VramGesamtGb != null ? VramGesamtGb() : -1, ramGb = RamGesamtGb != null ? RamGesamtGb() : -1;
             int ub; if (!int.TryParse(Wahl.Lesen(ubatch), out ub)) ub = 0;
             int g = gpuAuto.Checked ? -1 : (int)gpuSchichten.Wert;
             int moe = cpuMoeAn.Checked ? (int)cpuMoe.Wert : -1;

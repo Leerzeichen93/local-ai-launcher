@@ -36,6 +36,16 @@ namespace ModellStarter
                 + "Gemessen in Tokens (ein Token ist ungefähr ein Wortteil).\n\n"
                 + "Mehr Kontext erlaubt längere Sitzungen in Claude Code, braucht aber mehr Grafikspeicher für den Zwischenspeicher (KV-Cache). "
                 + "Für Claude Code sind mindestens 64 K sinnvoll.\n\n"
+                + "Die Liste enthält nur Vorschläge. Du kannst jede beliebige Zahl eintippen (ab 512). "
+                + "„Maximum“ rechnet den größten Kontext aus, der mit den übrigen Einstellungen in Grafik- und Arbeitsspeicher zusammen passt, "
+                + "höchstens so lang, wie das Modell trainiert ist. Etwa 10 % des Arbeitsspeichers (mindestens 3 GB) bleiben für Windows und andere Programme frei. "
+                + "Bei GPU-Schichten „Automatisch“ wandern dafür Teile des Modells in den Arbeitsspeicher, das macht es langsamer. "
+                + "Der berechnete Wert steht neben dem Feld und geht an Server und Claude Code.\n\n"
+                + "Die Liste enthält nur Vorschläge. Du kannst jede beliebige Zahl eintippen (ab 512). "
+                + "„Maximum“ rechnet den größten Kontext aus, der mit den übrigen Einstellungen in Grafik- und Arbeitsspeicher zusammen passt, "
+                + "höchstens so lang, wie das Modell trainiert ist. Etwa 10 % des Arbeitsspeichers (mindestens 3 GB) bleiben für Windows und andere Programme frei. "
+                + "Bei GPU-Schichten „Automatisch“ wandern dafür Teile des Modells in den Arbeitsspeicher, das macht es langsamer. "
+                + "Der berechnete Wert steht neben dem Feld und geht an Server und Claude Code.\n\n"
                 + "Lädt das Modell nicht oder wird es sehr langsam, zuerst hier verkleinern. Claude Code bekommt automatisch denselben Wert.");
             T("GPU-Schichten (-ngl)",
                 "Wie viele Schichten des Modells auf der Grafikkarte gerechnet werden.\n\n"

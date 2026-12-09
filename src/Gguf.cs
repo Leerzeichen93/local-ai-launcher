@@ -17,6 +17,7 @@ namespace ModellStarter
         public int Schichten;                 // <arch>.block_count
         public int Einbettung;                // embedding_length
         public int Vokabular;
+        public int TrainKontext;              // <arch>.context_length: trainierte Länge (0 = unbekannt)
         public int[] KvKoepfe;                // je Schicht; 0 = Schicht ohne KV-Cache (z. B. lineare Aufmerksamkeit)
         public int SchluesselLaenge, WertLaenge;
         public long[] SchichtBytes;           // je Schicht ohne Experten
@@ -115,6 +116,35 @@ namespace ModellStarter
             return s;
         }
 
+        // Größter Kontext, der mit den übrigen Einstellungen noch in Grafik- und Arbeitsspeicher zusammen passt,
+        // höchstens die trainierte Länge. Ergebnis durch 1024 × Plätze teilbar; begrenzung sagt, was bremst.
+        // vram/ram: Gesamtgröße in Bytes, 0 = unbekannt. 0 als Ergebnis = passt gar nicht.
+        public static int MaximalerKontext(GgufInfo m, string kvTyp, int gpuSchichten, int cpuMoe, int ubatch,
+            long vram, long ram, int plaetze, out string begrenzung)
+        {
+            long schritt = 1024L * Math.Max(1, plaetze);
+            long obergrenze = m.TrainKontext > 0 ? m.TrainKontext : 262144;
+            obergrenze = Math.Max(schritt, obergrenze / schritt * schritt);
+            long ramGrenze = ram > 0 ? Math.Min((long)(ram * 0.9), ram - 3L * 1073741824) : 0;   // Platz für Windows und andere Programme
+            long gpuGrenze = vram > 0 ? vram - 512L * 1048576 : 0;
+            Func<long, string> pruefen = delegate (long k)
+            {
+                SpeicherSchaetzung s = Schaetzen(m, k, kvTyp, gpuSchichten, cpuMoe, ubatch, vram);
+                if (gpuGrenze > 0 && s.Gpu > gpuGrenze) return "Grafikspeicher";
+                if (ramGrenze > 0 && s.Ram > ramGrenze) return "Arbeitsspeicher";
+                return null;
+            };
+            begrenzung = pruefen(obergrenze);
+            if (begrenzung == null) { begrenzung = m.TrainKontext > 0 ? "trainierte Länge des Modells" : "Obergrenze 256 K (Modell nennt keine Länge)"; return (int)obergrenze; }
+            long unten = 0, oben = obergrenze / schritt;   // in Schritten: unten passt, oben nicht
+            while (oben - unten > 1)
+            {
+                long mitte = (unten + oben) / 2;
+                if (pruefen(mitte * schritt) == null) unten = mitte; else oben = mitte;
+            }
+            return (int)(unten * schritt);
+        }
+
         static SpeicherSchaetzung Verteilen(GgufInfo m, long kontext, string kvTyp, int ngl, int moe, long puffer)
         {
             SpeicherSchaetzung s = new SpeicherSchaetzung();
@@ -169,6 +199,7 @@ namespace ModellStarter
             m.Schichten = Zahl(kv, arch + ".block_count");
             if (m.Schichten <= 0 || m.Schichten > 10000) return null;
             m.Einbettung = Zahl(kv, arch + ".embedding_length");
+            m.TrainKontext = Zahl(kv, arch + ".context_length");
             int koepfe = Zahl(kv, arch + ".attention.head_count");
             m.SchluesselLaenge = Zahl(kv, arch + ".attention.key_length");
             m.WertLaenge = Zahl(kv, arch + ".attention.value_length");
