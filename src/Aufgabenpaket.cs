@@ -658,7 +658,8 @@ namespace ModellStarter
             if (pythonGesucht) return pythonGefunden;
             pythonGesucht = true;
             List<string> kandidaten = new List<string>();
-            if (Plattform.IstLinux) kandidaten.AddRange(new string[] { "python3", "python" });
+            // Linux: zuerst das Python des Systems, dazu passen die Pakete aus apt (python3-pygame)
+            if (Plattform.IstLinux) kandidaten.AddRange(new string[] { "/usr/bin/python3", "python3", "python" });
             else
             {
                 kandidaten.AddRange(new string[] { "python", "py -3", "python3" });

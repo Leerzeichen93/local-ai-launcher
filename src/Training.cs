@@ -80,7 +80,7 @@ namespace ModellStarter
         public static int Installieren(bool gitMitInstallieren)
         {
             if (Plattform.IstLinux)
-                return Netz.Sichtbar("x-terminal-emulator", "-e sh -c " + Plattform.Zitat("curl -fsSL https://unsloth.ai/install.sh | UNSLOTH_SKIP_AUTOSTART=1 sh; echo; echo Fertig. Fenster schliessen mit Enter.; read x"), 3 * 60 * 60 * 1000);
+                return Plattform.ImTerminal("Unsloth Studio installieren", "curl -fsSL https://unsloth.ai/install.sh | UNSLOTH_SKIP_AUTOSTART=1 sh", null, true, 3 * 60 * 60 * 1000);
             string ps = "$env:UNSLOTH_SKIP_AUTOSTART='1'; irm https://unsloth.ai/install.ps1 | iex";
             string git = gitMitInstallieren ? "winget install --id Git.Git -e --source winget --accept-package-agreements --accept-source-agreements & " : "";
             return Netz.Sichtbar("cmd.exe", "/s /c \"title Unsloth Studio installieren & " + git

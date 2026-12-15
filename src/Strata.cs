@@ -178,7 +178,7 @@ namespace ModellStarter
 
         public static int Aktualisieren(string exe)
         {
-            if (Plattform.IstLinux) return Netz.Sichtbar("x-terminal-emulator", "-e sh -c '" + exe + " update; echo; read -p \"Enter druecken\" x'", 60 * 60 * 1000);
+            if (Plattform.IstLinux) return Plattform.ImTerminal("Strata aktualisieren", Plattform.Zitat(exe) + " update", null, true, 60 * 60 * 1000);
             return Netz.Sichtbar("cmd.exe", "/s /c \"title Strata aktualisieren && \"" + exe + "\" update & echo. & pause\"", 60 * 60 * 1000);
         }
 
@@ -186,7 +186,7 @@ namespace ModellStarter
         public static void PlanZeigen(string exe, StrataEinstellungen e)
         {
             string arg = "launch --plan --family " + e.Familie + " --model " + e.Modell;
-            if (Plattform.IstLinux) { Process.Start("x-terminal-emulator", "-e sh -c '" + exe + " " + arg + "; echo; read -p \"Enter druecken\" x'"); return; }
+            if (Plattform.IstLinux) { Plattform.ImTerminal("Strata: Auswahl prüfen", Plattform.Zitat(exe) + " " + arg, null, false, 0); return; }
             ProcessStartInfo psi = new ProcessStartInfo("cmd.exe", "/s /k \"title Strata: Auswahl prüfen && \"" + exe + "\" " + arg + "\"");
             psi.UseShellExecute = false;
             Process.Start(psi);

@@ -503,15 +503,15 @@ namespace ModellStarter
             {
                 r.Add(new Pruefpunkt(0, "Python gefunden", "Befehl „" + py + "“. Die Code-Aufgaben im Benchmark-Paket werden automatisch getestet."));
                 if (Aufgabenpaket.PygameDa(py)) r.Add(new Pruefpunkt(0, "pygame installiert", "Das Snake-Spiel im Benchmark wird ohne Fenster probegespielt."));
-                else r.Add(new Pruefpunkt(1, "pygame nicht installiert", "Nur für das Snake-Spiel im Benchmark nötig, sonst wird es übersprungen. Wird mit pip installiert (python -m pip install pygame).").Mit("pygame"));
+                else r.Add(new Pruefpunkt(1, "pygame nicht installiert", "Nur für das Snake-Spiel im Benchmark nötig, sonst wird es übersprungen. " + (Plattform.IstLinux ? "Wird über die Paketverwaltung installiert (Paket python3-pygame)." : "Wird mit pip installiert (python -m pip install pygame).")).Mit("pygame"));
             }
             else r.Add(new Pruefpunkt(1, "Python nicht gefunden",
-                "Nur für die Code-Aufgaben im Benchmark nötig, sonst werden sie übersprungen.").Mit(Plattform.IstLinux ? null : "python"));
+                "Nur für die Code-Aufgaben im Benchmark nötig, sonst werden sie übersprungen.").Mit("python"));
 
             // 6. Claude Code
             if (File.Exists(konfig.ClaudeExe)) r.Add(new Pruefpunkt(0, "Claude Code gefunden", konfig.ClaudeExe));
             else r.Add(new Pruefpunkt(1, "Claude Code nicht installiert",
-                "Optional, damit die KI selbst Dateien anlegen und Programme schreiben kann. Installiert wird mit dem offiziellen Installer von Anthropic, ohne Administratorrechte.").Mit(Plattform.IstLinux ? null : "claude"));
+                "Optional, damit die KI selbst Dateien anlegen und Programme schreiben kann. Installiert wird mit dem offiziellen Installer von Anthropic, ohne Administratorrechte.").Mit("claude"));
             return r;
         }
 
@@ -587,11 +587,6 @@ namespace ModellStarter
         // Neueste llama.cpp-Version von GitHub: CUDA (+cudart) für NVIDIA, Vulkan für AMD/Intel, CPU sonst
         bool LlamaInstallieren(string hersteller, out string meldung)
         {
-            if (Plattform.IstLinux)
-            {
-                meldung = "Unter Linux bitte llama.cpp selbst bauen oder die Linux-Datei von github.com/ggml-org/llama.cpp/releases laden.";
-                return false;
-            }
             Status("Sucht die neueste llama.cpp-Version auf GitHub …");
             LlamaRelease rel = LlamaUpdate.Neueste();
             string ziel = Path.Combine(konfig.ProgrammOrdner, "llama");
@@ -619,8 +614,28 @@ namespace ModellStarter
             catch { return -2; }
         }
 
+        // Linux: Pakete der Distribution in einem Terminal installieren (sudo fragt dort nach dem Passwort)
+        public static int LinuxPakete(string titel, string aptPakete, string dnfPakete)
+        {
+            string befehle = "if command -v apt-get >/dev/null 2>&1; then\n"
+                + "  echo \"Zum Installieren wird das Passwort dieses Benutzers gebraucht (Eingabe bleibt unsichtbar).\"\n"
+                + "  sudo apt-get update && sudo apt-get install -y " + aptPakete + "\n"
+                + "elif command -v dnf >/dev/null 2>&1; then sudo dnf install -y " + dnfPakete + "\n"
+                + "else echo \"Bitte diese Pakete über die Softwareverwaltung installieren: " + aptPakete + "\"; exit 1; fi";
+            return Plattform.ImTerminal(titel, befehle, null, true, 30 * 60000);
+        }
+
         bool PythonInstallieren(out string meldung)
         {
+            if (Plattform.IstLinux)
+            {
+                Status("Python wird installiert, ein Terminalfenster zeigt den Fortschritt …");
+                LinuxPakete("Python installieren", "python3 python3-pygame", "python3 python3-pygame");
+                Aufgabenpaket.PythonNeuSuchen();
+                bool da = Aufgabenpaket.PythonFinden() != null;
+                meldung = da ? "Python ist installiert. Die Code-Aufgaben im Benchmark werden jetzt getestet." : "Python wurde nach der Installation nicht gefunden. Bitte die Meldungen im Terminal prüfen.";
+                return da;
+            }
             Status("Python wird mit winget installiert, ein Konsolenfenster zeigt den Fortschritt …");
             int code = Ausfuehren("cmd.exe", "/c winget install -e --id Python.Python.3.12 --scope user --accept-package-agreements --accept-source-agreements"
                 + " || (echo. & echo Installation fehlgeschlagen. & pause)", true, 30 * 60000);
@@ -642,8 +657,18 @@ namespace ModellStarter
             string py = Aufgabenpaket.PythonFinden();
             if (py == null) { meldung = "Zuerst Python installieren."; return false; }
             string aus;
-            bool ok = Aufgabenpaket.PygameInstallieren(py, out aus);
-            meldung = ok ? "pygame ist installiert. Das Snake-Spiel wird im Benchmark jetzt probegespielt." : "pip meldet: " + aus;
+            bool ok;
+            if (Plattform.IstLinux)
+            {
+                // Ubuntu erlaubt pip nicht mehr systemweit (PEP 668): Paket der Distribution nehmen
+                Status("pygame wird installiert, ein Terminalfenster zeigt den Fortschritt …");
+                LinuxPakete("pygame installieren", "python3-pygame", "python3-pygame");
+                Aufgabenpaket.PythonNeuSuchen();
+                ok = Aufgabenpaket.PygameDa(py);
+                aus = "pygame wurde nicht gefunden. Bitte die Meldungen im Terminal prüfen.";
+            }
+            else ok = Aufgabenpaket.PygameInstallieren(py, out aus);
+            meldung = ok ? "pygame ist installiert. Das Snake-Spiel wird im Benchmark jetzt probegespielt." : (Plattform.IstLinux ? aus : "pip meldet: " + aus);
             return ok;
         }
 
@@ -651,7 +676,9 @@ namespace ModellStarter
         {
             Status("Claude Code wird installiert, ein Konsolenfenster zeigt den Fortschritt …");
             string skript = Path.Combine(konfig.ProgrammOrdner, "werkzeuge", "claude-code-installieren.cmd");
-            if (File.Exists(skript)) Ausfuehren("cmd.exe", "/c \"\"" + skript + "\"\"", true, 30 * 60000);
+            if (Plattform.IstLinux)
+                Plattform.ImTerminal("Claude Code installieren", "curl -fsSL https://claude.ai/install.sh | bash", null, true, 30 * 60000);
+            else if (File.Exists(skript)) Ausfuehren("cmd.exe", "/c \"\"" + skript + "\"\"", true, 30 * 60000);
             else
                 Ausfuehren("cmd.exe", "/c cd /d \"%TEMP%\" && curl -fsSL https://claude.ai/install.cmd -o claude-install.cmd && call claude-install.cmd & pause", true, 30 * 60000);
             konfig.PfadeBestimmen();
@@ -693,6 +720,7 @@ namespace ModellStarter
                     if (cuda && !cudart && !Plattform.IstLinux)
                         return new Pruefpunkt(1, titel + ": CUDA, aber cudart fehlt", "Zur CUDA-ZIP gehört eine cudart-ZIP mit derselben CUDA-Nummer. Diese auch in den llama-Ordner entpacken, sonst startet der Server nicht.");
                     if (cuda) return new Pruefpunkt(0, titel + ": CUDA", "Passt zu NVIDIA.");
+                    if (vulkan && Plattform.IstLinux) return new Pruefpunkt(0, titel + ": Vulkan", "Passt zu NVIDIA (mit dem Herstellertreiber). Für Linux gibt es fertige Pakete nur mit Vulkan; CUDA wäre nur selbst gebaut etwas schneller.");
                     if (vulkan) return new Pruefpunkt(1, titel + ": Vulkan", "Läuft auch mit NVIDIA, die CUDA-Version ist aber meist schneller (…-bin-win-cuda-…-x64.zip plus cudart).");
                     return new Pruefpunkt(1, titel + ": " + liste, "Für NVIDIA die CUDA-Version laden. Ob die Karte trotzdem erkannt wird, zeigt der nächste Punkt.");
                 case "amd":
