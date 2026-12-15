@@ -987,6 +987,43 @@ namespace ModellStarter
             return DateTime.MinValue;
         }
 
+        // Schneller Abgleich Ordner ⇄ Index, ohne eine Datei zu öffnen: liest nur Namen, Größe und Änderungszeit.
+        // neu/geaendert/weg = Anzahl der Dateien, die „Indexieren“ lesen bzw. entfernen würde.
+        // juengste = Änderungszeit (UTC) der jüngsten neuen oder geänderten Datei, um laufende Kopiervorgänge abzuwarten.
+        public static int Abweichungen(string ordner, string index, List<string> ausschliessen, out int neu, out int geaendert, out int weg, out DateTime juengste)
+        {
+            neu = geaendert = weg = 0;
+            juengste = DateTime.MinValue;
+            if (!Vorhanden(index) || SqliteFehlt() != null || !Directory.Exists(Lang(ordner))) return 0;
+            List<string> aus = new List<string>(ausschliessen ?? new List<string>());
+            aus.Add(index);
+            List<Datei> dateien = Sammeln(ordner, aus, new List<string>(), null);
+            Dictionary<string, long[]> alt = new Dictionary<string, long[]>(StringComparer.OrdinalIgnoreCase);
+            using (SqlDb db = Oeffnen(index))
+            {
+                string bisher = Meta(db, "ordner");
+                if (bisher != null && !string.Equals(bisher.TrimEnd('\\', '/'), ordner.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase)) return 0;   // Index gehört zu einem anderen Ordner: das erste Einlesen nur von Hand
+                db.Abfrage("SELECT pfad, groesse, zeit FROM dokumente WHERE extern = 0", delegate(SqlDb.SqlZeile z)
+                {
+                    alt[z.Text(0)] = new long[] { z.Zahl(1), z.Zahl(2) };
+                    return true;
+                });
+            }
+            HashSet<string> da = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (Datei d in dateien)
+            {
+                da.Add(d.Anzeige);
+                long[] a;
+                bool bekannt = alt.TryGetValue(d.Anzeige, out a);
+                if (bekannt && a[0] == d.Groesse && a[1] == d.Zeit) continue;
+                if (bekannt) geaendert++; else neu++;
+                DateTime t = new DateTime(d.Zeit, DateTimeKind.Utc);
+                if (t > juengste) juengste = t;
+            }
+            foreach (string k in alt.Keys) if (!da.Contains(k)) weg++;
+            return neu + geaendert + weg;
+        }
+
         // Wurde das letzte Indexieren nicht zu Ende gebracht (Starter geschlossen)?
         public static bool Unterbrochen(string index)
         {

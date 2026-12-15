@@ -85,6 +85,7 @@ namespace ModellStarter
             if (w.TryGetValue("bibliothek_ausschliessen", out m))
                 foreach (string a in m.Split('|')) if (a.Trim().Length > 0) f.BibliothekAusschliessen.Add(a.Trim());
             f.BibliothekOcr = !(w.TryGetValue("bibliothek_texterkennung", out m) && m == "aus");
+            f.BibliothekBeobachten = !(w.TryGetValue("bibliothek_beobachten", out m) && m == "aus");
             foreach (GesuchtesProgramm g in ProgrammSuche.Katalog)
             {
                 string pf, st;
@@ -117,6 +118,7 @@ namespace ModellStarter
             w["bibliothek_ordner"] = BibliothekOrdner;
             w["bibliothek_ausschliessen"] = string.Join("|", BibliothekAusschliessen.ToArray());
             w["bibliothek_texterkennung"] = BibliothekOcr ? "automatisch" : "aus";
+            w["bibliothek_beobachten"] = BibliothekBeobachten ? "automatisch" : "aus";
             foreach (GesuchtesProgramm g in ProgrammSuche.Katalog)
             {
                 string pf;
@@ -210,6 +212,7 @@ namespace ModellStarter
         public string BibliothekOrdner = "";
         public List<string> BibliothekAusschliessen = new List<string>();   // ausgeschlossene Unterordner (voller Pfad)
         public bool BibliothekOcr = true;                                     // gescannte PDFs automatisch per Texterkennung lesen
+        public bool BibliothekBeobachten = true;                              // neue/geänderte Dateien im Ordner selbst erkennen und nachtragen
         public string BibliothekExe { get { return konfig == null ? "" : Path.Combine(konfig.ProgrammOrdner, "nachschlagewerk.exe"); } }
         public string BibliothekIndex { get { return konfig == null ? "" : Path.Combine(konfig.ProgrammOrdner, "nachschlagewerk"); } }
         public bool BibliothekBereit { get { return konfig != null && File.Exists(BibliothekExe) && Bibliothek.Vorhanden(BibliothekIndex); } }
@@ -848,7 +851,7 @@ namespace ModellStarter
             freigaben.WebAdresse = webAdresse.Text.Trim();
             // Nachschlagewerk wird im Reiter Gedächtnis eingestellt: aktuellen Stand übernehmen, nicht überschreiben
             try { Freigaben frisch = Freigaben.Laden(konfig); freigaben.Stufen["bibliothek"] = frisch.Stufe("bibliothek"); freigaben.BibliothekOrdner = frisch.BibliothekOrdner;
-                freigaben.BibliothekAusschliessen = frisch.BibliothekAusschliessen; freigaben.BibliothekOcr = frisch.BibliothekOcr; } catch { }
+                freigaben.BibliothekAusschliessen = frisch.BibliothekAusschliessen; freigaben.BibliothekOcr = frisch.BibliothekOcr; freigaben.BibliothekBeobachten = frisch.BibliothekBeobachten; } catch { }
             try { freigaben.Speichern(); } catch { }
             Anzeigen();
             if (Geaendert != null) Geaendert();

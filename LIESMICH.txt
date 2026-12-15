@@ -1,5 +1,23 @@
-Modell-Starter (Version 1.9.13)
+Modell-Starter (Version 1.9.14)
 ========================================
+
+Neu in 1.9.14: Nachschlagewerk erkennt neue PDFs von selbst
+
+- Legst du im Nachschlagewerk-Ordner eine neue PDF ab (oder änderst
+  bzw. löschst eine), merkt der Starter das von selbst und trägt nur
+  diese Datei in den Index nach. Kein Druck auf "Indexieren" nötig.
+  - Geprüft wird beim Start (was kam dazu, während der Starter zu
+    war?) und laufend, solange er offen ist.
+  - Nach dem Ablegen wartet er etwa 15 Sekunden, bis nichts mehr
+    kopiert wird, damit große PDFs nicht halb gelesen werden.
+  - Die Prüfung liest nur Namen, Größe und Datum, keine Inhalte. Bei
+    20.000 Dateien dauert sie etwa eine Viertelsekunde.
+  - Ausgeschlossene Unterordner bleiben außen vor. Ist das Einlesen
+    pausiert, läuft nichts von selbst los. Das allererste Einlesen
+    eines Ordners startest du weiter selbst mit "Indexieren".
+  - Abschalten: Reiter Gedächtnis, Karte Nachschlagewerk, Schalter
+    "Neue und geänderte Dateien im Ordner selbst erkennen und
+    nachtragen".
 
 Neu in 1.9.13: Training mit Unsloth Studio, Kontext frei bis "Maximum"
 

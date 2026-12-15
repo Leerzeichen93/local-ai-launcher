@@ -24,7 +24,7 @@ namespace ModellStarter
         Knopf nIndex, nNeu, nSchaetzen, nAbbrechen, nPauseKnopf, nPoppler, nUmwandeln, nOrdnerUmwandeln, nOcrKnopf, nGescannt, nAusHinzu, nAusWeg;
         FlowLayoutPanel nZielReihe;
         ListBox nAusListe;
-        Schalter nOcrAuto;
+        Schalter nOcrAuto, nBeobachten;
         Fortschrittsbalken nBalken;
         System.Windows.Forms.Timer nUhr;
         readonly Bibliothek.Fortschritt nF = new Bibliothek.Fortschritt();
@@ -36,6 +36,13 @@ namespace ModellStarter
         Fortschrittsbalken uBalken;
         Label uFortschritt;
         volatile bool uStop, uPause;
+
+        // Ordner beobachten: neue, geänderte und gelöschte Dateien selbst erkennen und nur diese nachtragen
+        FileSystemWatcher nWaechter;
+        string nWaechterOrdner = "";
+        System.Windows.Forms.Timer nRuhe;   // wartet, bis im Ordner eine Weile nichts mehr passiert (Kopieren großer PDFs)
+        bool nNachPruefen;                  // während des Indexierens kam etwas dazu: danach noch einmal prüfen
+        volatile bool nPruefLaeuft;
 
         // Merker im Index-Ordner: pausiert geschlossen, beim nächsten Start nicht von selbst weitermachen
         string PauseDatei { get { return Path.Combine(IndexOrdner, "pausiert.txt"); } }
@@ -157,6 +164,12 @@ namespace ModellStarter
             nWerkzeug.Margin = new Padding(0, S(2), 0, S(10));
             nWerkzeug.MaximumSize = new Size(S(820), 0);
             n.Inhalt.Controls.Add(nWerkzeug);
+            nBeobachten = new Schalter("Neue und geänderte Dateien im Ordner selbst erkennen und nachtragen");
+            nBeobachten.Margin = new Padding(0, 0, 0, S(8));
+            nBeobachten.CheckedChanged += delegate { if (!laedt) NachschlagewerkSpeichern(); };
+            new ToolTip().SetToolTip(nBeobachten, "Prüft beim Start und laufend, ob im Ordner Dateien dazugekommen, geändert oder gelöscht sind, "
+                + "und liest dann nur diese ein. Die Prüfung liest nur Namen, Größe und Datum, keine Inhalte.");
+            n.Inhalt.Controls.Add(nBeobachten);
 
             FlowLayoutPanel r = Reihe();
             nIndex = new Knopf("Indexieren", KnopfArt.Primaer);
@@ -347,6 +360,7 @@ namespace ModellStarter
                 weiter.Dispose();
                 try
                 {
+                    BeobachtungEinrichten();
                     Freigaben f = Freigaben.Laden(konfig);
                     if (!nLaeuft && f.BibliothekOrdner.Length > 0 && Directory.Exists(f.BibliothekOrdner) && Bibliothek.Unterbrochen(IndexOrdner))
                     {
@@ -362,10 +376,19 @@ namespace ModellStarter
                         }
                         else IndexStarten(false, true);
                     }
+                    else
+                    {
+                        // nichts zu Ende zu bringen: nachsehen, ob seit dem letzten Mal Dateien dazugekommen sind
+                        AbgleichStarten("seit dem letzten Start");
+                    }
                 }
                 catch { }
             };
             weiter.Start();
+
+            nRuhe = new System.Windows.Forms.Timer();
+            nRuhe.Interval = 15000;
+            nRuhe.Tick += delegate { nRuhe.Stop(); AbgleichStarten("im Ordner"); };
         }
 
         Label Zwischentitel(string text)
@@ -386,6 +409,7 @@ namespace ModellStarter
             Wahl.Setzen(nStufe, f.Stufe("bibliothek"));
             if (!nOrdner.Focused) nOrdner.Text = f.BibliothekOrdner;
             nOcrAuto.Checked = f.BibliothekOcr;
+            nBeobachten.Checked = f.BibliothekBeobachten;
             nAusListe.BeginUpdate();
             nAusListe.Items.Clear();
             foreach (string a in f.BibliothekAusschliessen) nAusListe.Items.Add(a);
@@ -435,6 +459,7 @@ namespace ModellStarter
                 f.Stufen["bibliothek"] = Wahl.Lesen(nStufe);
                 f.BibliothekOrdner = nOrdner.Text.Trim();
                 f.BibliothekOcr = nOcrAuto.Checked;
+                f.BibliothekBeobachten = nBeobachten.Checked;
                 f.BibliothekAusschliessen.Clear();
                 foreach (object o in nAusListe.Items) f.BibliothekAusschliessen.Add(o.ToString());
                 f.Speichern();
@@ -442,6 +467,7 @@ namespace ModellStarter
             catch { }
             if (BibliothekGeaendert != null) BibliothekGeaendert();
             NachschlagewerkAnzeigen();
+            BeobachtungEinrichten();
         }
 
         public event Action BibliothekGeaendert;
@@ -454,6 +480,8 @@ namespace ModellStarter
             nAbbrechen.Visible = an && index;
             nPauseKnopf.Visible = an && index;
             if (!an) { nPause = false; nPauseKnopf.Text = "Pausieren"; }
+            // während der Arbeit kam etwas im Ordner dazu: danach noch einmal abgleichen
+            if (!an && nNachPruefen) { nNachPruefen = false; RuheNeu(); }
             nBalken.Visible = an && index;
             if (an && index) { nBalken.Anteil = -1; nUhr.Start(); } else nUhr.Stop();
             Neuordnen();
@@ -513,8 +541,10 @@ namespace ModellStarter
 
         // ---------------------------------------------------------------- Indexieren
 
-        // automatisch = beim Start des Starters fortgesetzt (keine Rückfragen)
-        void IndexStarten(bool neu, bool automatisch)
+        // automatisch = ohne Rückfragen (beim Start fortgesetzt oder vom Beobachten angestoßen)
+        void IndexStarten(bool neu, bool automatisch) { IndexStarten(neu, automatisch, null); }
+
+        void IndexStarten(bool neu, bool automatisch, string anlass)
         {
             if (nLaeuft) return;
             string ordner = nOrdner.Text.Trim();
@@ -546,7 +576,7 @@ namespace ModellStarter
             try { File.Delete(PauseDatei); } catch { }
             nIndex.Text = "Indexieren";
             nF.Pausiert = false;
-            nF.Neu(automatisch ? "Setzt das unterbrochene Indexieren fort" : warPausiert ? "Setzt das pausierte Einlesen fort" : "Startet", false);
+            nF.Neu(anlass != null ? anlass : automatisch ? "Setzt das unterbrochene Indexieren fort" : warPausiert ? "Setzt das pausierte Einlesen fort" : "Startet", false);
             Beschaeftigt(true, true);
             nFortschritt.ForeColor = Design.Gedaempft;
             string index = IndexOrdner;
@@ -618,6 +648,105 @@ namespace ModellStarter
                 }));
             }
             catch { }
+        }
+
+        // ---------------------------------------------------------------- Ordner beobachten
+
+        // Wächter auf den gewählten Ordner setzen (oder abbauen, wenn aus oder kein Ordner)
+        void BeobachtungEinrichten()
+        {
+            if (nBeobachten == null) return;
+            Freigaben f = Freigaben.Laden(konfig);
+            string ordner = f.BibliothekBeobachten ? f.BibliothekOrdner.Trim() : "";
+            if (ordner.Length > 0 && !Directory.Exists(ordner)) ordner = "";
+            if (nWaechter != null && string.Equals(nWaechterOrdner, ordner, StringComparison.OrdinalIgnoreCase)) return;
+            if (nWaechter != null)
+            {
+                try { nWaechter.EnableRaisingEvents = false; nWaechter.Dispose(); } catch { }
+                nWaechter = null;
+            }
+            nWaechterOrdner = ordner;
+            if (ordner.Length == 0) { if (nRuhe != null) nRuhe.Stop(); return; }
+            try
+            {
+                FileSystemWatcher w = new FileSystemWatcher(ordner);
+                w.IncludeSubdirectories = true;
+                w.InternalBufferSize = 64 * 1024;   // viele Dateien auf einmal kopiert: nichts verlieren
+                w.NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Size | NotifyFilters.LastWrite;
+                FileSystemEventHandler h = delegate(object o, FileSystemEventArgs e) { Ereignis(e.FullPath, e.ChangeType == WatcherChangeTypes.Deleted); };
+                w.Created += h;
+                w.Changed += h;
+                w.Deleted += h;
+                w.Renamed += delegate(object o, RenamedEventArgs e) { Ereignis(e.FullPath, true); };
+                w.Error += delegate { Ereignis(null, true); };   // Puffer übergelaufen: sicherheitshalber abgleichen
+                w.EnableRaisingEvents = true;
+                nWaechter = w;
+            }
+            catch { nWaechter = null; nWaechterOrdner = ""; }
+        }
+
+        // Ereignis aus dem Wächter (anderer Thread). Ordner ohne Endung (umbenannt, gelöscht) zählen auch.
+        void Ereignis(string pfad, bool immer)
+        {
+            if (pfad != null && !immer)
+            {
+                string e = Path.GetExtension(pfad).ToLowerInvariant();
+                if (Array.IndexOf(Bibliothek.Endungen, e) < 0) return;
+            }
+            if (pfad != null && pfad.StartsWith(IndexOrdner, StringComparison.OrdinalIgnoreCase)) return;
+            try { BeginInvoke(new Action(RuheNeu)); } catch { }
+        }
+
+        // Ruhezeit neu beginnen: abgeglichen wird erst, wenn eine Weile nichts mehr dazukommt
+        void RuheNeu()
+        {
+            if (nRuhe == null || nBeobachten == null || !nBeobachten.Checked) return;
+            nRuhe.Stop();
+            nRuhe.Start();
+        }
+
+        // Im Hintergrund Ordner und Index vergleichen; gibt es Neues, nur das nachtragen
+        void AbgleichStarten(string wo)
+        {
+            if (nBeobachten == null || !nBeobachten.Checked) return;
+            if (nLaeuft || nPruefLaeuft) { nNachPruefen = true; return; }
+            if (File.Exists(PauseDatei)) return;   // pausiert: der Mensch entscheidet, wann es weitergeht
+            Freigaben fr = Freigaben.Laden(konfig);
+            string ordner = fr.BibliothekOrdner.Trim();
+            if (ordner.Length == 0 || !Directory.Exists(ordner)) return;
+            string index = IndexOrdner;
+            if (!Bibliothek.Vorhanden(index)) return;   // das erste Einlesen startet man selbst
+            List<string> aus = new List<string>(fr.BibliothekAusschliessen);
+            nPruefLaeuft = true;
+            Thread t = new Thread(delegate()
+            {
+                int neu = 0, geaendert = 0, weg = 0, summe = 0;
+                DateTime juengste = DateTime.MinValue;
+                try { summe = Bibliothek.Abweichungen(ordner, index, aus, out neu, out geaendert, out weg, out juengste); }
+                catch { summe = 0; }
+                try
+                {
+                    BeginInvoke(new Action(delegate
+                    {
+                        nPruefLaeuft = false;
+                        bool nochmal = nNachPruefen;   // während der Prüfung kam noch etwas dazu
+                        nNachPruefen = false;
+                        if (nLaeuft) { nNachPruefen = summe > 0 || nochmal; return; }
+                        if (summe == 0) { if (nochmal) RuheNeu(); return; }
+                        // gerade erst geschrieben (wird vielleicht noch kopiert): etwas später noch einmal
+                        if (juengste > DateTime.UtcNow.AddSeconds(-10)) { RuheNeu(); return; }
+                        List<string> was = new List<string>();
+                        if (neu > 0) was.Add(neu == 1 ? "1 neue Datei" : neu + " neue Dateien");
+                        if (geaendert > 0) was.Add(geaendert == 1 ? "1 geänderte" : geaendert + " geänderte");
+                        if (weg > 0) was.Add(weg == 1 ? "1 entfernte" : weg + " entfernte");
+                        IndexStarten(false, true, string.Join(", ", was.ToArray()) + " " + wo + " erkannt, trägt nur diese nach");
+                    }));
+                }
+                catch { nPruefLaeuft = false; }
+            });
+            t.IsBackground = true;
+            t.Priority = ThreadPriority.BelowNormal;
+            t.Start();
         }
 
         // ---------------------------------------------------------------- Abschätzen
