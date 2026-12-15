@@ -1,5 +1,17 @@
-Modell-Starter (Version 1.9.14)
+Modell-Starter (Version 1.9.15)
 ========================================
+
+Neu in 1.9.15: Fortschritt des Nachschlagewerks in jedem Reiter
+
+- Arbeitet das Nachschlagewerk (neue Dateien nachtragen, Indexieren,
+  Texterkennung, PDFs umwandeln), erscheint über der Fußzeile eine
+  schmale Leiste mit Balken. Sie zeigt, was gerade passiert:
+  "Änderung im Ordner bemerkt, wartet bis fertig kopiert",
+  "Prüft den Ordner", "Liest Dateien: 12 von 40 Dateien, 30 %,
+  noch etwa 2 Min." mit dem Namen der aktuellen Datei, und danach
+  ein paar Sekunden lang das Ergebnis.
+- Ein Klick auf die Leiste springt zum Nachschlagewerk im Reiter
+  Gedächtnis. Dort gibt es "Pausieren" und "Abbrechen".
 
 Neu in 1.9.14: Nachschlagewerk erkennt neue PDFs von selbst
 

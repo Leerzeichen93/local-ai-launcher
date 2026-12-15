@@ -43,6 +43,41 @@ namespace ModellStarter
         System.Windows.Forms.Timer nRuhe;   // wartet, bis im Ordner eine Weile nichts mehr passiert (Kopieren großer PDFs)
         bool nNachPruefen;                  // während des Indexierens kam etwas dazu: danach noch einmal prüfen
         volatile bool nPruefLaeuft;
+        bool nIndexArbeit, uLaeuft;         // Indexieren/Texterkennung bzw. Umwandeln läuft (auch wenn der Reiter nicht zu sehen ist)
+        string nFertigText;                 // Ergebnis der letzten Arbeit, kurz in der Leiste unten zeigen
+        DateTime nFertigZeit;
+
+        // Für die Leiste über der Fußzeile: was das Nachschlagewerk gerade tut. false = nichts zu zeigen.
+        // anteil: 0..1, oder -1 = läuft ohne bekannten Anteil
+        public bool NachschlagewerkTaetigkeit(out string text, out double anteil)
+        {
+            text = null; anteil = -1;
+            if (nBalken == null) return false;
+            if (nLaeuft && nIndexArbeit) { text = nF.Text().Replace("\n", "  ·  "); anteil = nF.Anteil; return true; }
+            if (uLaeuft) { text = uFortschritt.Text.Replace("\n", "  ·  "); anteil = uBalken.Anteil; return true; }
+            if (nLaeuft) { text = nFortschritt.Text.Replace("\n", "  ·  "); return text.Length > 0; }
+            if (nPruefLaeuft) { text = "Prüft den Ordner auf neue und geänderte Dateien …"; return true; }
+            if (nRuhe != null && nRuhe.Enabled) { text = "Änderung im Ordner bemerkt. Wartet kurz, bis fertig kopiert ist, dann werden nur die neuen Dateien eingelesen …"; return true; }
+            if (nFertigText != null && DateTime.Now - nFertigZeit < TimeSpan.FromSeconds(12))
+            {
+                text = nFertigText.Replace("\n", "  ·  ");
+                anteil = 1;
+                return true;
+            }
+            return false;
+        }
+
+        // Karte mit dem Fortschritt sichtbar machen (Klick auf die Leiste)
+        public void NachschlagewerkZeigen()
+        {
+            try
+            {
+                Control p = nFortschritt.Parent;
+                while (p != null && !(p is ScrollableControl && ((ScrollableControl)p).AutoScroll)) p = p.Parent;
+                if (p != null) ((ScrollableControl)p).ScrollControlIntoView(nBalken.Visible ? (Control)nBalken : nFortschritt);
+            }
+            catch { }
+        }
 
         // Merker im Index-Ordner: pausiert geschlossen, beim nächsten Start nicht von selbst weitermachen
         string PauseDatei { get { return Path.Combine(IndexOrdner, "pausiert.txt"); } }
@@ -475,6 +510,7 @@ namespace ModellStarter
         void Beschaeftigt(bool an, bool index)
         {
             nLaeuft = an;
+            nIndexArbeit = an && index;
             nIndex.Enabled = nNeu.Enabled = nSchaetzen.Enabled = nPoppler.Enabled = nUmwandeln.Enabled = nOrdnerUmwandeln.Enabled = nOcrKnopf.Enabled = nAusHinzu.Enabled = !an;
             if (an) nAusWeg.Enabled = false;
             nAbbrechen.Visible = an && index;
@@ -643,6 +679,8 @@ namespace ModellStarter
                     Beschaeftigt(false, true);
                     nFortschritt.ForeColor = fehler ? Design.Schlecht : Design.Gedaempft;
                     nFortschritt.Text = ergebnis;
+                    nFertigText = "Nachschlagewerk fertig: " + ergebnis;
+                    nFertigZeit = DateTime.Now;
                     NachschlagewerkAnzeigen();
                     if (BibliothekGeaendert != null) BibliothekGeaendert();
                 }));
@@ -1085,6 +1123,7 @@ namespace ModellStarter
             uStop = false; uPause = false;
             uPauseKnopf.Text = "Pausieren";
             uPauseKnopf.Visible = uAbbrechen.Visible = uBalken.Visible = true;
+            uLaeuft = true;
             uBalken.Anteil = 0;
             uFortschritt.ForeColor = Design.Gedaempft;
             uFortschritt.Text = "Startet …";
@@ -1155,6 +1194,7 @@ namespace ModellStarter
                     {
                         Beschaeftigt(false, false);
                         uPauseKnopf.Visible = uAbbrechen.Visible = uBalken.Visible = false;
+                        uLaeuft = false;
                         uFortschritt.ForeColor = fehler.Count > 0 ? Design.Tinte : Design.Gedaempft;
                         uFortschritt.Text = text;
                         NachschlagewerkAnzeigen();
@@ -1174,6 +1214,65 @@ namespace ModellStarter
 
     // Fortschrittsbalken nach Designvorlage: Bahn in Linienfarbe, Füllung in Akzentfarbe, runde Enden.
     // Anteil -1 = unbekannt (ein Stück läuft hin und her).
+    // Schmale Leiste über der Fußzeile: zeigt in jedem Reiter, was das Nachschlagewerk gerade tut
+    // (neue Dateien erkannt, liest Datei x von y, Prozent, Restzeit). Klick führt zur Karte.
+    class NachschlagewerkLeiste : Control
+    {
+        string text = "";
+        double anteil = -1;
+        int lauf;
+        readonly System.Windows.Forms.Timer uhr = new System.Windows.Forms.Timer();
+
+        public NachschlagewerkLeiste()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            Dock = DockStyle.Bottom;
+            Height = Design.S(40);
+            Cursor = Cursors.Hand;
+            Visible = false;
+            uhr.Interval = 40;
+            uhr.Tick += delegate { lauf = (lauf + 2) % 200; Invalidate(); };
+        }
+
+        public void Setzen(bool sichtbar, string t, double a)
+        {
+            t = t ?? "";
+            if (sichtbar != Visible) Visible = sichtbar;
+            if (t != text || Math.Abs(a - anteil) > 0.0005) { text = t; anteil = a; Invalidate(); }
+            uhr.Enabled = Visible && anteil < 0;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.Clear(Design.Flaeche);
+            using (Pen p = new Pen(Design.Linie)) g.DrawLine(p, 0, 0, Width, 0);
+            int rand = Design.S(32);
+            int bw = Math.Min(Design.S(220), Width / 4);
+            int bh = Design.S(8);
+            Rectangle bahn = new Rectangle(Width - rand - bw, (Height - bh) / 2, bw, bh);
+            using (System.Drawing.Drawing2D.GraphicsPath p = Design.RundRechteck(bahn, bh / 2))
+            using (SolidBrush b = new SolidBrush(Design.Linie)) g.FillPath(b, p);
+            Rectangle voll;
+            if (anteil >= 0) voll = new Rectangle(bahn.X, bahn.Y, Math.Max(bh, (int)(bw * Math.Min(1.0, anteil))), bh);
+            else
+            {
+                int w = Math.Max(bh, bw / 4);
+                int pos = lauf < 100 ? lauf : 200 - lauf;
+                voll = new Rectangle(bahn.X + (int)((bw - w) * pos / 100.0), bahn.Y, w, bh);
+            }
+            using (System.Drawing.Drawing2D.GraphicsPath p = Design.RundRechteck(voll, bh / 2))
+            using (SolidBrush b = new SolidBrush(Design.Akzent)) g.FillPath(b, p);
+            Rectangle schrift = new Rectangle(rand, 0, bahn.X - rand - Design.S(16), Height);
+            using (Font f = Design.Schrift(13))
+                TextRenderer.DrawText(g, "Nachschlagewerk  ·  " + text, f, schrift, Design.Tinte,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+        }
+
+        protected override void Dispose(bool disposing) { if (disposing) uhr.Dispose(); base.Dispose(disposing); }
+    }
+
     class Fortschrittsbalken : Control
     {
         double anteil = -1;

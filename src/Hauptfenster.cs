@@ -16,7 +16,7 @@ namespace ModellStarter
 {
     class Hauptfenster : Form
     {
-        public const string Version = "1.9.14";
+        public const string Version = "1.9.15";
 
         readonly Konfiguration konfig;
         readonly ServerSteuerung server = new ServerSteuerung();
@@ -78,6 +78,11 @@ namespace ModellStarter
             Control heroFlaeche = BaueHero();
             Control kopf = BaueKopf();
             Controls.Add(inhalt);       // zuerst: füllt den Rest
+            // Leiste über der Fußzeile: was das Nachschlagewerk gerade tut (in jedem Reiter sichtbar)
+            nachschlagLeiste = new NachschlagewerkLeiste();
+            nachschlagLeiste.Click += delegate { SeiteZeigen(5); if (gedaechtnisSeite != null) gedaechtnisSeite.NachschlagewerkZeigen(); };
+            new ToolTip().SetToolTip(nachschlagLeiste, "Klicken: zum Nachschlagewerk im Reiter Gedächtnis (Pausieren, Abbrechen, Einzelheiten)");
+            Controls.Add(nachschlagLeiste);
             Controls.Add(fuss);
             Controls.Add(heroFlaeche);
             Controls.Add(kopf);
@@ -90,6 +95,12 @@ namespace ModellStarter
             {
                 ZeilenUebernehmen();
                 StatusZeitAktualisieren();
+                if (takt % 3 == 0 && gedaechtnisSeite != null && nachschlagLeiste != null)
+                {
+                    string nt; double na;
+                    bool an = gedaechtnisSeite.NachschlagewerkTaetigkeit(out nt, out na);
+                    nachschlagLeiste.Setzen(an, nt, na);
+                }
                 if (++takt % 7 == 0) { speicher.ProzessSetzen(server.ProzessId); benchmarkSeite.SpeicherAnzeigen(); if (einstellungsSeite != null) einstellungsSeite.SpeicherAnzeigen(); }
             };
             taktgeber.Start();
@@ -439,6 +450,7 @@ namespace ModellStarter
 
         WerkzeugSeite werkzeugSeite;
         GedaechtnisSeite gedaechtnisSeite;
+        NachschlagewerkLeiste nachschlagLeiste;
         TrainingSeite trainingSeite;
         ChatSeite chatSeite;
         TerminalSeite terminalSeite;
