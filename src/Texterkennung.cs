@@ -291,7 +291,7 @@ namespace ModellStarter
         public static string Installieren(string programmOrdner, Action<string> status)
         {
             if (Plattform.IstLinux)
-                throw new Exception("Unter Linux bitte die Pakete „tesseract-ocr“ und „tesseract-ocr-deu“ über die Paketverwaltung installieren (siehe EINRICHTUNG.txt).");
+                throw new Exception("Unter Linux bitte die Pakete „tesseract-ocr“ und „tesseract-ocr-deu“ über die Paketverwaltung installieren (oder einrichten.sh noch einmal ausführen, siehe EINRICHTUNG-LINUX.txt).");
             string ziel = Ordner(programmOrdner, "tesseract");
             string exe = TesseractFinden(programmOrdner);
             string tmp = Path.Combine(Path.GetTempPath(), "tesseract-" + Guid.NewGuid().ToString("N"));

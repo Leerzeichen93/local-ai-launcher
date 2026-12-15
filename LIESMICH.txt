@@ -1,5 +1,25 @@
-Modell-Starter (Version 1.9.15)
+Modell-Starter (Version 1.10)
 ========================================
+
+Neu in 1.10: Linux-Version für Ubuntu
+
+- Der Starter läuft jetzt vollständig unter Ubuntu (mit Mono).
+  Einrichtung per Rechtsklick auf einrichten.sh > "Als Programm
+  ausführen": installiert alles Nötige, baut den Starter und legt ihn
+  ins Anwendungsmenü und auf den Schreibtisch. Anleitung:
+  EINRICHTUNG-LINUX.txt.
+- llama.cpp lädt und aktualisiert der Starter unter Linux jetzt selbst
+  (Vulkan für alle Grafikkarten, ROCm für AMD, oder nur CPU), auch
+  eigene Pakete (.tar.gz oder .zip) lassen sich einspielen.
+- Der Starter aktualisiert sich unter Linux selbst von GitHub oder aus
+  einer ZIP-Datei (baut mit build.sh neu und startet wieder).
+- Ein laufender Server übersteht unter Linux jetzt das Update des
+  Starters.
+- Python, pygame, Claude Code und Unsloth Studio installieren sich aus
+  der Systemprüfung bzw. dem Reiter Training in einem Terminalfenster.
+- Farbschema "Wie das System" folgt Ubuntus Hell/Dunkel-Einstellung.
+- Meldungsfenster unter Linux auf Deutsch und im Design des Starters.
+- Unter Windows ändert sich nichts.
 
 Neu in 1.9.15: Fortschritt des Nachschlagewerks in jedem Reiter
 

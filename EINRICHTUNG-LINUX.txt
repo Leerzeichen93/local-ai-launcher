@@ -1,0 +1,122 @@
+Modell-Starter 1.10 für Linux – Einrichtung
+===========================================
+
+Getestet für Ubuntu 24.04 LTS (läuft auch auf neueren Ubuntu-Versionen
+sowie Debian, Linux Mint und Pop!_OS). Der Starter ist dasselbe Programm
+wie unter Windows und läuft unter Linux mit Mono. Es wird nur einmal ein
+Passwort eingetippt, sonst geht alles mit Dateimanager und Mausklick.
+
+
+1. Entpacken
+------------
+Im persönlichen Ordner einen Ordner "ki" anlegen. Die Datei
+modell-starter-1.10-linux.tar.gz hineinlegen und mit Rechtsklick >
+"Hier entpacken" auspacken. Es entsteht der Ordner "starter".
+
+Vorschlag für die Ordner (der Starter findet sie dann von selbst):
+
+    ~/ki/starter    der Modell-Starter
+    ~/ki/modelle    die Modelle (.gguf-Dateien)
+    ~/ki/llama      llama.cpp (legt der Starter selbst an)
+
+
+2. Einrichten (einmalig)
+------------------------
+Im Ordner starter: Rechtsklick auf "einrichten.sh" >
+"Als Programm ausführen".
+
+Es öffnet sich ein Terminalfenster. Es fragt einmal nach dem Passwort
+deines Benutzers (beim Tippen erscheinen keine Zeichen, das ist normal)
+und installiert aus den Ubuntu-Paketquellen:
+
+    mono-complete        führt den Starter aus
+    poppler-utils        PDFs lesen (Nachschlagewerk)
+    tesseract-ocr (+deu) Texterkennung für gescannte PDFs
+    libsqlite3-0         Index des Nachschlagewerks
+    libvulkan1, mesa-vulkan-drivers   Grafikkarte für llama.cpp
+    python3-pygame       Snake-Spiel im Benchmark
+    curl, git, zenity    Downloads und Meldungen
+
+Danach baut es den Starter (dauert etwa eine halbe Minute) und legt ihn
+ins Anwendungsmenü und als Symbol auf den Schreibtisch. Zum Schluss fragt
+es "Jetzt starten?".
+
+Fehlt "Als Programm ausführen" im Menü: Rechtsklick auf einrichten.sh >
+Eigenschaften > "Als Programm ausführen" bzw. "Ausführbar" einschalten.
+
+Startet das Symbol auf dem Schreibtisch nicht: Rechtsklick darauf >
+"Start erlauben". Der Weg über das Anwendungsmenü geht immer
+(Windows-Taste drücken, "Modell-Starter" tippen).
+
+
+3. Erster Start: Systemprüfung
+------------------------------
+Beim ersten Start öffnet sich die Systemprüfung:
+- Grafikkarte wählen (oder "Automatisch").
+- Fehlt etwas, fragt der Starter "Jetzt automatisch installieren?":
+    llama.cpp     die neueste Linux-Version von GitHub, mit Grafikkarte
+                  die Vulkan-Version, sonst die CPU-Version. Landet in
+                  ~/ki/starter/llama.
+    Claude Code   offizieller Installer von Anthropic, ohne Passwort,
+                  in ~/.local/bin/claude
+    pygame        über die Paketverwaltung (fragt im Terminal nach dem
+                  Passwort)
+
+
+4. Grafikkarte
+--------------
+Für Linux gibt es fertige llama.cpp-Pakete mit Vulkan (alle
+Grafikkarten), ROCm (AMD) und nur CPU. Eine CUDA-Version gibt es für
+Linux nicht fertig, Vulkan läuft aber auch auf NVIDIA gut.
+
+- NVIDIA: den Herstellertreiber verwenden. Ubuntu: "Software &
+  Aktualisierungen" > Reiter "Zusätzliche Treiber" > den empfohlenen
+  "nvidia-driver-…" wählen, anwenden, neu starten. Er bringt Vulkan mit.
+  nvidia-smi gehört dazu, damit zeigt der Starter den Grafikspeicher.
+- AMD und Intel: der Treiber ist in Ubuntu schon enthalten (Mesa).
+- Andere Variante (z. B. ROCm): im Starter "Aktualisieren …" > bei
+  llama.cpp "Variante" wählen > "llama.cpp aktualisieren".
+
+
+5. Modelle
+----------
+.gguf-Dateien (z. B. von huggingface.co, nach Modellname und "GGUF"
+suchen, unter "Files" laden) in ~/ki/modelle legen. Unterordner sind
+erlaubt. Geteilte Modelle (…-00001-of-00003.gguf): alle Teile in
+denselben Ordner. Danach im Starter "Liste neu laden".
+
+
+6. Was unter Linux anders ist
+-----------------------------
+- Claude Code öffnet sich in einem eigenen Terminalfenster statt im
+  Reiter "Terminal". Frühere Sitzungen führst du im Reiter "Claude Code"
+  weiter.
+- Installationen und Updates (pygame, Claude Code, Unsloth Studio,
+  Strata) laufen sichtbar in einem Terminalfenster.
+- "Wie das System" beim Farbschema folgt Ubuntu (Einstellungen >
+  Darstellung > Hell/Dunkel), angewendet beim Start des Starters.
+- SearXNG braucht Docker: über das App Center installieren oder im
+  Terminal "sudo apt install docker.io" und den Benutzer in die Gruppe
+  docker aufnehmen. Danach "SearXNG einrichten".
+- Der Starter sieht wie unter Windows aus, die Fensterelemente (Listen,
+  Bildlaufleisten) zeichnet Mono aber etwas schlichter.
+
+
+7. Neue Versionen
+-----------------
+Im Starter "Aktualisieren …" > Abschnitt Modell-Starter >
+"Von GitHub installieren". Der Starter lädt die neue Version, schließt
+sich, baut sie in einem Terminalfenster neu und startet wieder.
+Einstellungen, Profile, Benchmarks, Chats und Logs bleiben.
+Ein Paket von Hand einspielen: "Aus ZIP-Datei einspielen …".
+
+
+8. Wenn etwas nicht klappt
+--------------------------
+- Startet der Starter nicht: im Ordner starter die Datei logs/build.log
+  ansehen. Oder einrichten.sh noch einmal ausführen, es schadet nicht.
+- Fehlermeldungen in Terminalfenstern: Fenster abfotografieren und an
+  Claude schicken.
+- Alles entfernen: den Ordner starter löschen, dazu
+  ~/.local/share/applications/modell-starter.desktop und das Symbol auf
+  dem Schreibtisch.

@@ -74,7 +74,7 @@ namespace ModellStarter
         // Windows-Einstellung „Standard-App-Modus“: AppsUseLightTheme = 0 heißt dunkel
         public static bool SystemDunkel()
         {
-            if (Plattform.IstLinux) return false;
+            if (Plattform.IstLinux) return LinuxDunkel();
             try
             {
                 using (Microsoft.Win32.RegistryKey r = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
@@ -85,6 +85,19 @@ namespace ModellStarter
                 }
             }
             catch { return false; }
+        }
+
+        // Linux (GNOME/Ubuntu): „Erscheinungsbild > Dunkel“ steht in color-scheme, ältere Systeme nur im Themennamen
+        static bool LinuxDunkel()
+        {
+            try
+            {
+                string aus;
+                if (Netz.Ausgabe("gsettings", "get org.gnome.desktop.interface color-scheme", 3000, out aus) == 0 && aus.Contains("dark")) return true;
+                if (Netz.Ausgabe("gsettings", "get org.gnome.desktop.interface gtk-theme", 3000, out aus) == 0 && aus.ToLowerInvariant().Contains("dark")) return true;
+            }
+            catch { }
+            return false;
         }
 
         static bool SollDunkel(string modus)

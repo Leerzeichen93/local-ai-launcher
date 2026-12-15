@@ -92,6 +92,10 @@ namespace ModellStarter
                 catch { logDatei = null; LogDateiPfad = null; }
 
                 ProcessStartInfo psi = new ProcessStartInfo(exe, argumente);
+                // Linux: SIGPIPE ignorieren (bleibt über exec erhalten). Sonst beendet sich der Server beim nächsten
+                // Logeintrag, sobald der Starter für ein Update geschlossen wird und die Ausgabe-Pipe wegfällt.
+                if (Plattform.IstLinux)
+                    psi = new ProcessStartInfo("/bin/sh", "-c 'trap \"\" PIPE; exec \"$0\" \"$@\"' " + Plattform.Zitat(exe) + " " + argumente);
                 psi.WorkingDirectory = arbeitsordner;
                 psi.UseShellExecute = false;
                 psi.CreateNoWindow = true;
@@ -99,6 +103,13 @@ namespace ModellStarter
                 psi.RedirectStandardError = true;
                 psi.StandardOutputEncoding = Encoding.UTF8;
                 psi.StandardErrorEncoding = Encoding.UTF8;
+                if (Plattform.IstLinux)
+                {
+                    // Die fertigen Linux-Pakete von llama.cpp legen ihre Bibliotheken (libllama.so, libggml-*.so) neben das Programm
+                    string libs = Path.GetDirectoryName(Path.GetFullPath(exe));
+                    string alt = Environment.GetEnvironmentVariable("LD_LIBRARY_PATH");
+                    psi.EnvironmentVariables["LD_LIBRARY_PATH"] = string.IsNullOrEmpty(alt) ? libs : libs + ":" + alt;
+                }
 
                 Process p = new Process();
                 p.StartInfo = psi;

@@ -461,7 +461,7 @@ namespace ModellStarter
             if (dbFehlt != null) h.Add(dbFehlt);
             if (pt != null) h.Add("PDF-Werkzeug: bereit (" + pt + ")");
             else h.Add(Plattform.IstLinux
-                ? "PDF-Werkzeug fehlt: Paket „poppler-utils“ installieren (siehe EINRICHTUNG.txt)."
+                ? "PDF-Werkzeug fehlt: Paket „poppler-utils“ installieren (oder einrichten.sh noch einmal ausführen, siehe EINRICHTUNG-LINUX.txt)."
                 : "PDF-Werkzeug fehlt: „PDF-Werkzeug installieren“ drücken (lädt Poppler, etwa 40 MB).");
             if (!dienst) h.Add("nachschlagewerk.exe fehlt: build.cmd noch einmal starten.");
             else if (f.Stufe("bibliothek") == "aus") h.Add("Für Claude Code ausgeschaltet.");
@@ -477,7 +477,7 @@ namespace ModellStarter
             string fehlt = Texterkennung.Pruefen(konfig.ProgrammOrdner, pt, out beschreibung);
             nOcrBereit = fehlt == null;
             if (nOcrBereit) { nOcrStatus.Text = "Texterkennung: bereit (" + beschreibung + ")"; nOcrStatus.ForeColor = Design.Tinte; }
-            else if (Plattform.IstLinux) { nOcrStatus.Text = "Texterkennung: " + fehlt + ". Pakete „tesseract-ocr“ und „tesseract-ocr-deu“ installieren (siehe EINRICHTUNG.txt)."; nOcrStatus.ForeColor = Design.Tinte; }
+            else if (Plattform.IstLinux) { nOcrStatus.Text = "Texterkennung: " + fehlt + ". Pakete „tesseract-ocr“ und „tesseract-ocr-deu“ installieren (oder einrichten.sh noch einmal ausführen, siehe EINRICHTUNG-LINUX.txt)."; nOcrStatus.ForeColor = Design.Tinte; }
             else { nOcrStatus.Text = "Texterkennung: " + fehlt + (pt == null ? ". Erst das PDF-Werkzeug installieren, dann „Texterkennung installieren“." : ". „Texterkennung installieren“ drücken (etwa 100 MB).") ; nOcrStatus.ForeColor = Design.Tinte; }
             nOcrKnopf.Visible = !Plattform.IstLinux;
             nOcrKnopf.Text = nOcrBereit ? "Texterkennung erneuern" : "Texterkennung installieren";
