@@ -1,0 +1,66 @@
+Modell im Heimnetz nutzen
+=========================
+
+Das Modell rechnet auf dem starken Rechner (hier läuft der
+Modell-Starter), Claude Code arbeitet auf einem anderen Linux-Rechner.
+Dateien und Befehle bleiben auf dem Rechner, auf dem Claude Code läuft.
+
+
+1. Rechner mit dem Modell (Windows)
+-----------------------------------
+- Reiter "Server", ganz unten die Karte "Heimnetz":
+  "Im Heimnetz freigeben" einschalten.
+- "Firewall einrichten" drücken und die Windows-Nachfrage bestätigen.
+  Die Regel gilt nur für llama-server, nur in privaten Netzen und nur
+  für Geräte im eigenen Netz.
+- Meldet der Starter ein "öffentliches" Netz: "Netzwerkeinstellungen"
+  öffnen und bei deiner Verbindung "Privates Netzwerk" wählen.
+- Server starten. Lief er schon, einmal stoppen und neu starten.
+- Der Rechner darf nicht in den Ruhezustand gehen, solange der andere
+  das Modell benutzt.
+
+
+2. Der andere Rechner (Linux, Claude Code ist installiert)
+----------------------------------------------------------
+Die Datei werkzeuge/claude-lokal aus dem Starter-Ordner auf den
+Rechner kopieren und in dem Ordner, in dem sie liegt, einmal ausführen:
+
+  mkdir -p ~/.local/bin
+  install -m 755 claude-lokal ~/.local/bin/claude-lokal
+  claude-lokal --einrichten
+
+Er fragt nach Adresse und Zugangsschlüssel aus der Karte "Heimnetz"
+und prüft die Verbindung.
+
+Danach im Projektordner:
+
+  claude-lokal     arbeitet mit dem Modell im Heimnetz
+  claude           arbeitet wie bisher mit dem Abo
+
+claude-lokal hat einen eigenen Datenordner (~/.claude-lokal). Sitzungen
+und Einstellungen von "claude" tauchen dort deshalb nicht auf.
+
+
+3. Wenn etwas nicht klappt
+--------------------------
+- "claude-lokal --pruefen" sagt, woran es liegt.
+- "antwortet niemand": Steht im Starter "Bereit"? War die Freigabe
+  schon vor dem Serverstart an? Firewall und privates Netz prüfen.
+- Die Adresse kann sich ändern, wenn der Router eine neue vergibt.
+  Dann "claude-lokal --einrichten" noch einmal ausführen oder im Router
+  einstellen, dass der Rechner immer dieselbe Adresse bekommt.
+- Die erste Antwort dauert: Claude Code schickt am Anfang rund 17.000
+  Tokens mit, die das Modell erst lesen muss.
+- Bei eingeschalteter Freigabe fragt auch die Weboberfläche auf dem
+  Modell-Rechner nach dem Schlüssel (dort in den Einstellungen).
+
+
+4. Sicherheit
+-------------
+- Der Schlüssel liegt in netz.ini (Modell-Rechner) und in
+  ~/.config/claude-lokal/verbindung (anderer Rechner). Beide Dateien
+  nicht weitergeben.
+- Die Verbindung ist nicht verschlüsselt. Nur im eigenen Netz benutzen
+  und den Port im Router nie nach außen öffnen.
+- Schlüssel verraten? "Neu erzeugen" drücken und den Server neu starten.
+- Freigabe beenden: Schalter aus, Server neu starten.

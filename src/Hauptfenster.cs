@@ -16,7 +16,7 @@ namespace ModellStarter
 {
     class Hauptfenster : Form
     {
-        public const string Version = "1.9.15";
+        public const string Version = "1.11";
 
         readonly Konfiguration konfig;
         readonly ServerSteuerung server = new ServerSteuerung();
@@ -47,6 +47,7 @@ namespace ModellStarter
         Control modellKarte, modellAbstand;
         Label modellHinweis;
         EinstellungsSeite einstellungsSeite;
+        Heimnetz heimnetz;
         TextBox projektFeld;
         ProjektKarte projektKarte;
         Label infoServer, infoKontext, infoClaudeExe, infoClaudeDaten;
@@ -363,10 +364,12 @@ namespace ModellStarter
             rechts.Dock = DockStyle.Fill;
             rechts.BackColor = Design.Hintergrund;
 
-            einstellungsSeite = new EinstellungsSeite(konfig);
+            heimnetz = new Heimnetz(konfig);
+            einstellungsSeite = new EinstellungsSeite(konfig, heimnetz);
             einstellungsSeite.Dock = DockStyle.Fill;
             einstellungsSeite.Geaendert += EinstellungenGeaendert;
             einstellungsSeite.StandardGewuenscht += StandardwerteSetzen;
+            einstellungsSeite.NetzGeaendert += KommandozeileAktualisieren;
             einstellungsSeite.VramGesamtGb = delegate { return speicher.VramGesamt; };
             einstellungsSeite.RamGesamtGb = delegate { return speicher.SystemRamGesamt; };
 
@@ -948,7 +951,7 @@ namespace ModellStarter
         string Argumente()
         {
             if (aktuellesModell == null) return "";
-            return EinstellungenFuer(aktuellesModell).Argumente(aktuellesModell.Pfad);
+            return EinstellungenFuer(aktuellesModell).Argumente(aktuellesModell.Pfad, heimnetz.An);
         }
 
         void KommandozeileAktualisieren()
@@ -1001,6 +1004,9 @@ namespace ModellStarter
             string verboten = e.VerboteneParameter();
             if (verboten != null)
                 return Abbruch(fragen, "Bitte „" + verboten + "“ aus „Weitere Parameter“ entfernen. Modell, Alias, Host und Port setzt der Starter selbst.", MessageBoxIcon.Warning, out fehler);
+            verboten = heimnetz.An ? Heimnetz.VerboteneParameter(e.Weitere) : null;
+            if (verboten != null)
+                return Abbruch(fragen, "Der Server ist im Heimnetz freigegeben. Bitte „" + verboten + "“ aus „Weitere Parameter“ entfernen oder die Freigabe ausschalten.", MessageBoxIcon.Warning, out fehler);
             if (e.VorlageAn && !File.Exists(e.VorlagePfad))
                 return Abbruch(fragen, "Die Chat-Vorlage wurde nicht gefunden:\n" + e.VorlagePfad, MessageBoxIcon.Warning, out fehler);
             if (fragen && Modellliste.BrauchtEigeneVorlage(aktuellesModell.Name) && !e.VorlageAn)
@@ -1030,9 +1036,11 @@ namespace ModellStarter
                 laufendeKommandozeile = "\"" + konfig.LlamaServerExe + "\" " + Argumente();
                 heroTitel.Text = aktuellesModell.Name;
                 laufendeEngine = "llama";
-                ClaudeStarter.Token = "local";
-                BenchmarkLauf.Schluessel = null;
-                server.Starten(konfig.LlamaServerExe, Argumente(), konfig.LlamaOrdner, aktuellesModell.Name, e.Port, konfig.LogOrdner);
+                string schluessel = heimnetz.AktiverSchluessel;
+                ClaudeStarter.Token = schluessel ?? "local";
+                BenchmarkLauf.Schluessel = schluessel;
+                server.Starten(konfig.LlamaServerExe, Argumente(), konfig.LlamaOrdner, aktuellesModell.Name, e.Port, konfig.LogOrdner,
+                    "llama", null, schluessel, null);
                 if (fragen) SeiteZeigen(8);
             }
             catch (Exception ex)
@@ -1167,7 +1175,7 @@ namespace ModellStarter
             {
                 int port, kontext;
                 ClaudeWerte(out port, out kontext);
-                if (!server.Laeuft) ClaudeStarter.Token = StrataGewaehlt && strataFeld.Einstellungen.AktiverSchluessel != null ? strataFeld.Einstellungen.AktiverSchluessel : "local";
+                if (!server.Laeuft) ClaudeStarter.Token = (StrataGewaehlt ? strataFeld.Einstellungen.AktiverSchluessel : heimnetz.AktiverSchluessel) ?? "local";
                 Gedaechtnis.VorStart(konfig, server.Laeuft ? server.ModellName : (StrataGewaehlt ? strataFeld.Einstellungen.Name : (aktuellesModell != null ? aktuellesModell.Name : "")), kontext);
                 bool einbetten = eingebettetSchalter != null && eingebettetSchalter.Checked && terminalSeite.Moeglich;
                 ClaudeStarter.GedankenEinstellen(konfig, gedankenSchalter == null || gedankenSchalter.Checked);

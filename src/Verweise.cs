@@ -208,7 +208,8 @@ namespace ModellStarter
 
         public static DialogResult Show(IWin32Window besitzer, string text, string titel, MessageBoxButtons knoepfe, MessageBoxIcon symbol)
         {
-            if (Verweise.Finden(text).Count == 0)
+            // Linux: immer das eigene Fenster (Monos Meldungsfenster hat englische Knöpfe und passt nicht ins Design)
+            if (Verweise.Finden(text).Count == 0 && !Plattform.IstLinux)
                 return besitzer != null ? MessageBox.Show(besitzer, text, titel, knoepfe, symbol) : MessageBox.Show(text, titel, knoepfe, symbol);
 
             using (Form f = new Form())

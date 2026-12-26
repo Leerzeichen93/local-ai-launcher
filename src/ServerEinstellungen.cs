@@ -110,7 +110,8 @@ namespace ModellStarter
 
         // ------------------------------------------------------------ Kommandozeile
 
-        public string Argumente(string modellPfad)
+        // imNetz: auch für andere Rechner im Heimnetz erreichbar (nur mit Zugangsschlüssel, siehe Heimnetz.cs)
+        public string Argumente(string modellPfad, bool imNetz)
         {
             List<string> a = new List<string>();
             a.Add("-m \"" + modellPfad + "\"");
@@ -137,7 +138,7 @@ namespace ModellStarter
             }
             string w = Weitere.Replace("\r", " ").Replace("\n", " ").Trim();
             if (w.Length > 0) a.Add(w);
-            a.Add("--host 127.0.0.1 --port " + Port);
+            a.Add("--host " + (imNetz ? "0.0.0.0" : "127.0.0.1") + " --port " + Port);
             return string.Join(" ", a.ToArray());
         }
 

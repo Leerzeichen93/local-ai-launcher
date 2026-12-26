@@ -124,7 +124,18 @@ namespace ModellStarter
             T("Port",
                 "Die Nummer, unter der der Server erreichbar ist: http://127.0.0.1:Port.\n\n"
                 + "Nur ändern, wenn 8080 schon von einem anderen Programm belegt ist. Claude Code und die Weboberfläche bekommen den Port automatisch. "
-                + "Der Server ist nur auf diesem Rechner erreichbar, nicht im Netzwerk.");
+                + "Andere Rechner kommen nur an den Server, wenn du ihn darunter in der Karte „Heimnetz“ freigibst.");
+            T("Im Heimnetz freigeben",
+                "Andere Rechner in deinem Netz dürfen das Modell benutzen, z. B. Claude Code auf einem zweiten Laptop. Das Modell rechnet hier, die Dateien und Befehle bleiben auf dem anderen Rechner.\n\n"
+                + "Freigegeben wird nur der Modellserver, nicht der Starter mit Terminal und Werkzeugen. Ohne den Zugangsschlüssel antwortet das Modell nicht. "
+                + "Die Verbindung ist nicht verschlüsselt, deshalb nur im eigenen Netz benutzen und den Port nie im Router nach außen öffnen.\n\n"
+                + "Auf dem anderen Rechner richtet werkzeuge/claude-lokal die Verbindung ein. Die Weboberfläche fragt bei eingeschalteter Freigabe auch hier nach dem Schlüssel.");
+            T("Zugangsschlüssel",
+                "Den Schlüssel erzeugt der Starter. Er steht nur in der Datei netz.ini neben dem Starter, nicht im Log und nicht in der Kommandozeile.\n\n"
+                + "„Neu erzeugen“ sperrt alle bisherigen Rechner aus, sobald der Server neu startet.");
+            T("Firewall",
+                "Windows blockiert Zugriffe von anderen Rechnern. „Firewall einrichten“ legt eine Regel an, die llama-server nur in privaten Netzen und nur für Geräte im eigenen Teilnetz erlaubt. Windows fragt dabei nach Administratorrechten.\n\n"
+                + "Frühere Regeln für dieses llama-server ersetzt der Starter, weil eine alte Sperre sonst Vorrang hätte. Nach einem Wechsel des llama.cpp-Ordners ist die Regel neu fällig.");
             T("Weitere Parameter",
                 "Für llama-server-Parameter, die oben keinen eigenen Schalter haben, z. B. --threads 8 (Anzahl der CPU-Kerne).\n\n"
                 + "Modell, Alias, Host und Port setzt der Starter selbst, diese werden abgelehnt. "
@@ -306,13 +317,13 @@ namespace ModellStarter
             Karte k;
             if (Plattform.IstLinux)
             {
-                k = NeueKarte("Einrichtung auf einem neuen Rechner", "Gilt für gängige Linux-Systeme (Ubuntu, Debian, Mint, Fedora, Arch). Ausführlich in EINRICHTUNG.txt im Ordner des Starters.");
-                Absatz(k, "1.  Mono einmal installieren, z. B. unter Ubuntu, Debian oder Mint mit: sudo apt install mono-complete");
-                Absatz(k, "2.  Einen Ordner anlegen, z. B. ~/ki, darin die Ordner llama, modelle und starter.");
-                Absatz(k, "3.  llama.cpp von github.com/ggml-org/llama.cpp/releases laden (Linux-Datei, mit Grafikkarte die Vulkan-Version) und in den Ordner llama entpacken. Der Starter findet llama-server auch in Unterordnern wie build/bin.");
+                k = NeueKarte("Einrichtung auf einem neuen Rechner", "Gilt für Ubuntu und verwandte Systeme (Debian, Linux Mint, Pop!_OS). Ausführlich in EINRICHTUNG-LINUX.txt im Ordner des Starters.");
+                Absatz(k, "1.  Einen Ordner anlegen, z. B. ki im persönlichen Ordner, darin die Ordner modelle und starter. Das Paket des Starters nach starter entpacken.");
+                Absatz(k, "2.  Im Ordner starter: Rechtsklick auf einrichten.sh > „Als Programm ausführen“. Ein Terminal fragt einmal nach dem Passwort und installiert Mono, Poppler, Tesseract, SQLite, Vulkan und pygame. Danach steht der Modell-Starter im Anwendungsmenü und auf dem Schreibtisch.");
+                Absatz(k, "3.  Beim ersten Start lädt die Systemprüfung llama.cpp für Linux (mit Grafikkarte die Vulkan-Version, sonst CPU) und bietet Claude Code an. Beides geht später über „Aktualisieren …“.");
                 Absatz(k, "4.  Modelle als .gguf-Dateien (z. B. von huggingface.co) in den Ordner modelle legen. Unterordner sind erlaubt, Dateien nicht umbenennen.");
-                Absatz(k, "5.  Den Starter nach starter entpacken und starter.sh ausführen. Danach steht der Modell-Starter auch im Anwendungsmenü.");
-                Absatz(k, "6.  Optional Claude Code: werkzeuge/claude-code-installieren.sh ausführen, danach den Starter neu öffnen.");
+                Absatz(k, "5.  NVIDIA: den Herstellertreiber verwenden (Ubuntu: „Software & Aktualisierungen“ > „Zusätzliche Treiber“). Er bringt Vulkan mit.");
+                Absatz(k, "6.  Claude Code läuft unter Linux in einem eigenen Terminalfenster statt im Reiter „Terminal“.");
             }
             else
             {
@@ -329,7 +340,7 @@ namespace ModellStarter
             einrKnoepfe.BackColor = Design.Flaeche;
             einrKnoepfe.Margin = new Padding(0, Design.S(4), 0, 0);
             Knopf anleitung = new Knopf("Einrichtungsanleitung öffnen", KnopfArt.Sekundaer);
-            anleitung.Click += delegate { DateiOeffnen(System.IO.Path.Combine(Application.StartupPath, "EINRICHTUNG.txt")); };
+            anleitung.Click += delegate { DateiOeffnen(System.IO.Path.Combine(Application.StartupPath, Plattform.IstLinux ? "EINRICHTUNG-LINUX.txt" : "EINRICHTUNG.txt")); };
             Knopf werkzeuge = new Knopf("Ordner „werkzeuge“ öffnen", KnopfArt.Sekundaer);
             werkzeuge.Click += delegate { DateiOeffnen(System.IO.Path.Combine(Application.StartupPath, "werkzeuge")); };
             einrKnoepfe.Controls.Add(anleitung);
@@ -398,7 +409,7 @@ namespace ModellStarter
 
             // Darstellung: hell, dunkel oder wie Windows (bewusst unten auf der Hilfeseite statt in der Fußzeile)
             k = NeueKarte("Darstellung", "Farbschema des Starters.");
-            ComboBox farbe = Wahl.Liste(new Wahl("system", "Wie Windows (Standard)"), new Wahl("hell", "Immer hell"), new Wahl("dunkel", "Immer dunkel"));
+            ComboBox farbe = Wahl.Liste(new Wahl("system", Plattform.IstLinux ? "Wie das System (Standard)" : "Wie Windows (Standard)"), new Wahl("hell", "Immer hell"), new Wahl("dunkel", "Immer dunkel"));
             Wahl.Setzen(farbe, Farbschema.Modus);
             farbe.SelectedIndexChanged += delegate { Farbschema.ModusWaehlen(Wahl.Lesen(farbe)); };
             k.Inhalt.Controls.Add(farbe);

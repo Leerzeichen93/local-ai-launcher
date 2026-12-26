@@ -127,9 +127,35 @@ namespace ModellStarter
         public static bool Entpacken(string zip, string ziel)
         {
             string aus;
+            if (Plattform.IstLinux)
+            {
+                if (zip.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                {
+                    try { ZipEntpacken(zip, ziel); return true; }
+                    catch { return Ausgabe("unzip", "-o -q " + Plattform.Zitat(zip) + " -d " + Plattform.Zitat(ziel), 300000, out aus) == 0; }
+                }
+                return Ausgabe("tar", "-xf " + Plattform.Zitat(zip) + " -C " + Plattform.Zitat(ziel), 300000, out aus) == 0;
+            }
             if (Ausgabe("tar", "-xf \"" + zip + "\" -C \"" + ziel + "\"", 300000, out aus) == 0) return true;
             return Ausgabe("powershell", "-NoProfile -ExecutionPolicy Bypass -Command \"Expand-Archive -LiteralPath '" + zip.Replace("'", "''")
                 + "' -DestinationPath '" + ziel.Replace("'", "''") + "' -Force\"", 300000, out aus) == 0;
+        }
+
+        // ZIP ohne externes Programm entpacken (nur System.IO.Compression.dll)
+        static void ZipEntpacken(string zip, string ziel)
+        {
+            string basis = Path.GetFullPath(ziel).TrimEnd('/') + "/";
+            using (FileStream fs = File.OpenRead(zip))
+            using (System.IO.Compression.ZipArchive a = new System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Read))
+                foreach (System.IO.Compression.ZipArchiveEntry e in a.Entries)
+                {
+                    string pfad = Path.GetFullPath(Path.Combine(ziel, e.FullName.Replace('\\', '/')));
+                    if (!pfad.StartsWith(basis)) continue;   // keine Pfade außerhalb des Ziels
+                    if (e.FullName.EndsWith("/")) { Directory.CreateDirectory(pfad); continue; }
+                    Directory.CreateDirectory(Path.GetDirectoryName(pfad));
+                    using (Stream ein = e.Open())
+                    using (FileStream aus = File.Create(pfad)) ein.CopyTo(aus);
+                }
         }
 
         public static bool GleicherOrdner(string a, string b)
@@ -233,6 +259,7 @@ namespace ModellStarter
             {
                 string n = Path.GetFileName(d).ToLowerInvariant();
                 if (n == Plattform.LlamaServer.ToLowerInvariant()) server = true;
+                if (n.StartsWith("lib")) n = n.Substring(3);   // Linux: libggml-vulkan.so
                 if (n.StartsWith("ggml-cuda")) cuda = true;
                 if (n.StartsWith("ggml-vulkan")) vulkan = true;
                 if (n.StartsWith("ggml-hip")) hip = true;
@@ -262,10 +289,16 @@ namespace ModellStarter
 
         public static string VarianteAusHersteller(string hersteller)
         {
+            // Für Linux gibt es fertige Dateien nur für CPU, Vulkan und ROCm; Vulkan läuft auf allen Grafikkarten
+            if (Plattform.IstLinux) return hersteller == "keine" ? "cpu" : "vulkan";
             return hersteller == "nvidia" ? "cuda" : hersteller == "keine" ? "cpu" : "vulkan";
         }
 
-        // Neueste Version mit Windows-Dateien. Die fertigen Programme stehen bei llama.cpp in den
+        // Kennzeichen der fertigen Dateien für dieses System im Dateinamen
+        public static string SystemKennung { get { return Plattform.IstLinux ? "-bin-ubuntu-" : "-bin-win-"; } }
+        public static string SystemName { get { return Plattform.IstLinux ? "Linux" : "Windows"; } }
+
+        // Neueste Version mit Dateien für dieses System (Windows bzw. Linux/Ubuntu). Die fertigen Programme stehen bei llama.cpp in den
         // Builds bNNNNN (auf GitHub als "Pre-release" markiert); die Versionen v1.x.x ("Latest")
         // enthalten nur den Quellcode. Deshalb die Liste lesen statt /releases/latest.
         public static LlamaRelease Neueste()
@@ -303,12 +336,12 @@ namespace ModellStarter
                         string name = a["name"] as string, url = a["browser_download_url"] as string;
                         if (name == null || url == null) continue;
                         r.Dateien[name] = url;
-                        if (name.IndexOf("-bin-win-", StringComparison.OrdinalIgnoreCase) >= 0) windows = true;
+                        if (name.IndexOf(SystemKennung, StringComparison.OrdinalIgnoreCase) >= 0) windows = true;
                     }
                 if (!windows) continue;
                 if (beste == null || r.Nummer > beste.Nummer || (r.Nummer == beste.Nummer && r.Datum > beste.Datum)) beste = r;
             }
-            if (beste == null) throw new Exception("In den neuesten Versionen auf GitHub wurden keine Windows-Dateien gefunden.");
+            if (beste == null) throw new Exception("In den neuesten Versionen auf GitHub wurden keine " + SystemName + "-Dateien gefunden.");
             return beste;
         }
 
@@ -317,6 +350,17 @@ namespace ModellStarter
         public static List<string> DateienWaehlen(LlamaRelease r, string variante, string cudaVorher)
         {
             List<string> laden = new List<string>();
+            if (Plattform.IstLinux)
+            {
+                // llama-bNNNN-bin-ubuntu-x64.tar.gz (CPU), -ubuntu-vulkan-x64, -ubuntu-rocm-7.2-x64; CUDA und SYCL gibt es
+                // für Linux nicht fertig, dafür nimmt der Starter Vulkan (läuft auch auf NVIDIA mit dem Herstellertreiber)
+                string arch = Plattform.IstArm ? "arm64" : "x64";
+                string art = variante == "cpu" ? "" : variante == "hip" ? @"rocm-[\d.]+-" : "vulkan-";
+                string lm = @"^llama-.*-bin-ubuntu-" + art + arch + @"\.(tar\.gz|zip)$";
+                foreach (string n in r.Dateien.Keys)
+                    if (Regex.IsMatch(n, lm, RegexOptions.IgnoreCase)) { laden.Add(n); break; }
+                return laden;
+            }
             if (variante == "cuda")
             {
                 string beste = null, passend = null; Version besteV = null, passendV = null;
@@ -352,15 +396,10 @@ namespace ModellStarter
         public static bool Installieren(LlamaRelease r, string variante, string cudaVorher, string ziel, bool sichern,
             Action<string> status, out string meldung)
         {
-            if (Plattform.IstLinux)
-            {
-                meldung = "Unter Linux bitte llama.cpp selbst bauen oder die Linux-Datei von " + GitHubSeite + " laden.";
-                return false;
-            }
             List<string> laden = DateienWaehlen(r, variante, cudaVorher);
             if (laden.Count == 0)
             {
-                meldung = "In Version " + r.Tag + " gibt es keine Windows-Datei für " + VarianteText(variante) + ". Bitte auf " + GitHubSeite + " selbst laden.";
+                meldung = "In Version " + r.Tag + " gibt es keine " + SystemName + "-Datei für " + VarianteText(variante) + ". Bitte auf " + GitHubSeite + " selbst laden.";
                 return false;
             }
 
@@ -391,11 +430,6 @@ namespace ModellStarter
         // Mehrere ZIPs gehen auch, etwa llama.cpp und die passende cudart-Datei.
         public static bool AusZipInstallieren(string[] zips, string ziel, bool sichern, Action<string> status, out string meldung)
         {
-            if (Plattform.IstLinux)
-            {
-                meldung = "Unter Linux bitte llama.cpp selbst bauen.";
-                return false;
-            }
             string zwischen = Path.Combine(Path.GetTempPath(), "modell-starter-eigenes-llama");
             string entpackt = Path.Combine(zwischen, "llama");
             try { if (Directory.Exists(zwischen)) Directory.Delete(zwischen, true); } catch { }
@@ -408,7 +442,7 @@ namespace ModellStarter
                     string n = Path.GetFileName(z);
                     namen.Add(n);
                     status("Entpackt " + n + " …");
-                    if (!Netz.Entpacken(z, entpackt)) { meldung = "Entpacken von " + n + " fehlgeschlagen. Ist es eine ZIP-Datei?"; return false; }
+                    if (!Netz.Entpacken(z, entpackt)) { meldung = "Entpacken von " + n + " fehlgeschlagen. Ist es eine ZIP- oder tar.gz-Datei?"; return false; }
                 }
                 return Einspielen(entpackt, "llama.cpp aus " + string.Join(" + ", namen.ToArray()), ziel, sichern, status, out meldung);
             }
@@ -428,7 +462,7 @@ namespace ModellStarter
                 else
                     foreach (string d in Directory.GetDirectories(entpackt, "*", SearchOption.AllDirectories))
                         if (File.Exists(Path.Combine(d, Plattform.LlamaServer))) { quelle = d; break; }
-                if (quelle == null) { meldung = "In der Datei fehlt " + Plattform.LlamaServer + ". Bitte eine llama.cpp-ZIP für Windows wählen."; return false; }
+                if (quelle == null) { meldung = "In der Datei fehlt " + Plattform.LlamaServer + ". Bitte eine llama.cpp-Datei für " + SystemName + " wählen."; return false; }
                 // cudart liegt evtl. eine Ebene höher als llama-server: alles Entpackte zusammenführen
                 if (quelle != entpackt)
                     foreach (string f in Directory.GetFiles(entpackt))
@@ -449,12 +483,13 @@ namespace ModellStarter
                     Directory.CreateDirectory(sicherung);
                     foreach (string f in Directory.GetFiles(ziel))
                     {
-                        string e = Path.GetExtension(f).ToLowerInvariant();
-                        if (e == ".exe" || e == ".dll") File.Copy(f, Path.Combine(sicherung, Path.GetFileName(f)), true);
+                        if (IstProgrammdatei(Path.GetFileName(f))) File.Copy(f, Path.Combine(sicherung, Path.GetFileName(f)), true);
                     }
                     File.WriteAllText(Path.Combine(sicherung, "VERSION.txt"),
                         "Sicherung von llama.cpp " + text + " aus " + ziel + ", erstellt am " + DateTime.Now.ToString("dd.MM.yyyy HH:mm") + ".\r\n"
-                        + "Zurück zur alten Version: im Ordner " + ziel + " die .exe- und .dll-Dateien löschen und diese hier hineinkopieren.\r\n", Encoding.UTF8);
+                        + (Plattform.IstLinux
+                            ? "Zurück zur alten Version: im Ordner " + ziel + " llama-* und lib*.so* löschen und diese hier hineinkopieren.\n"
+                            : "Zurück zur alten Version: im Ordner " + ziel + " die .exe- und .dll-Dateien löschen und diese hier hineinkopieren.\r\n"), Encoding.UTF8);
                 }
 
                 // Alte Programmdateien, die in der neuen Version fehlen, entfernen. Sonst lädt llama-server
@@ -465,6 +500,7 @@ namespace ModellStarter
                 {
                     status("Kopiert die neue Version nach " + ziel + " …");
                     fehler = OrdnerKopieren(quelle, ziel);
+                    if (fehler == null && Plattform.IstLinux) Ausfuehrbar(ziel);
                 }
                 if (fehler != null)
                 {
@@ -491,11 +527,7 @@ namespace ModellStarter
             {
                 string n = Path.GetFileName(f);
                 if (neu.Contains(n)) continue;
-                string e = Path.GetExtension(n).ToLowerInvariant();
-                string k = n.ToLowerInvariant();
-                bool weg = e == ".dll"
-                    || (e == ".exe" && (k.StartsWith("llama-") || k.StartsWith("test-") || k.StartsWith("rpc-") || k.StartsWith("ggml")));
-                if (!weg) continue;
+                if (!IstProgrammdatei(n)) continue;
                 Exception letzter = null;
                 for (int i = 0; i < 4; i++)
                 {
@@ -505,6 +537,35 @@ namespace ModellStarter
                 if (letzter != null) return n + " konnte nicht entfernt werden: " + letzter.Message;
             }
             return null;
+        }
+
+        // Gehört die Datei zu llama.cpp selbst (Programme, Bibliotheken)? Modelle und eigene Dateien nie.
+        static bool IstProgrammdatei(string n)
+        {
+            string k = n.ToLowerInvariant();
+            string e = Path.GetExtension(k);
+            bool programm = k.StartsWith("llama-") || k.StartsWith("test-") || k.StartsWith("rpc-") || k.StartsWith("ggml");
+            if (Plattform.IstLinux)
+                return (Regex.IsMatch(k, @"^lib.*\.so(\.[\d.]+)?$")) || (programm && (e.Length == 0 || e == ".py" || e == ".sh") && !k.EndsWith(".gguf"));
+            return e == ".dll" || (e == ".exe" && programm);
+        }
+
+        // Linux: Programme im Ordner ausführbar machen (aus ZIP-Dateien gehen die Rechte verloren)
+        static void Ausfuehrbar(string ordner)
+        {
+            try
+            {
+                List<string> dateien = new List<string>();
+                foreach (string f in Directory.GetFiles(ordner))
+                {
+                    string n = Path.GetFileName(f);
+                    if (n.StartsWith("llama-") && Path.GetExtension(n).Length == 0 || n.StartsWith("rpc-") || n.StartsWith("test-")) dateien.Add(Plattform.Zitat(f));
+                }
+                if (dateien.Count == 0) return;
+                string aus;
+                Netz.Ausgabe("/bin/sh", "-c " + Plattform.Zitat("chmod +x " + string.Join(" ", dateien.ToArray())), 10000, out aus);
+            }
+            catch { }
         }
 
         // Kopiert alles (auch Unterordner), ersetzt vorhandene Dateien; null = ok, sonst Fehlertext
@@ -753,13 +814,19 @@ namespace ModellStarter
             Label vName = Design.Text("Variante", 14, Design.Tinte, true);
             vName.Margin = new Padding(0, S(12), S(8), 0);
             l.Controls.Add(vName, 0, 3);
-            variante = Wahl.Liste(
-                new Wahl("auto", "Wie bisher"),
-                new Wahl("cuda", "CUDA (NVIDIA)"),
-                new Wahl("vulkan", "Vulkan (alle Grafikkarten)"),
-                new Wahl("hip", "HIP (AMD Radeon)"),
-                new Wahl("sycl", "SYCL (Intel)"),
-                new Wahl("cpu", "Nur CPU"));
+            variante = Plattform.IstLinux
+                ? Wahl.Liste(
+                    new Wahl("auto", "Wie bisher"),
+                    new Wahl("vulkan", "Vulkan (alle Grafikkarten)"),
+                    new Wahl("hip", "ROCm (AMD Radeon)"),
+                    new Wahl("cpu", "Nur CPU"))
+                : Wahl.Liste(
+                    new Wahl("auto", "Wie bisher"),
+                    new Wahl("cuda", "CUDA (NVIDIA)"),
+                    new Wahl("vulkan", "Vulkan (alle Grafikkarten)"),
+                    new Wahl("hip", "HIP (AMD Radeon)"),
+                    new Wahl("sycl", "SYCL (Intel)"),
+                    new Wahl("cpu", "Nur CPU"));
             variante.Width = S(410);
             variante.Margin = new Padding(0, S(8), S(8), 0);
             Wahl.Setzen(variante, "auto");
@@ -785,9 +852,8 @@ namespace ModellStarter
             llamaKnopf = new Knopf("llama.cpp aktualisieren", KnopfArt.Primaer);
             llamaKnopf.Margin = new Padding(0, 0, S(8), 0);
             llamaKnopf.Click += delegate { LlamaStarten(); };
-            llamaZipKnopf = new Knopf("Eigene ZIP-Datei einspielen …", KnopfArt.Sekundaer);
+            llamaZipKnopf = new Knopf(Plattform.IstLinux ? "Eigene Datei einspielen …" : "Eigene ZIP-Datei einspielen …", KnopfArt.Sekundaer);
             llamaZipKnopf.Margin = new Padding(0);
-            llamaZipKnopf.Enabled = !Plattform.IstLinux;
             llamaZipKnopf.Click += delegate { LlamaZipEinspielen(); };
             lk.Controls.Add(llamaKnopf);
             lk.Controls.Add(llamaZipKnopf);
@@ -822,9 +888,7 @@ namespace ModellStarter
             Label mv = Wert(m, 0, "Installiert");
             mv.Text = "Version " + Hauptfenster.Version;
             starterNeu = Wert(m, 1, "Neueste");
-            Label mh = Design.Text(Plattform.IstLinux
-                ? "Unter Linux die neue Version wie gewohnt entpacken und build.sh starten."
-                : "Der Starter sieht auf GitHub (" + StarterGitHub.Seite + ") nach der neuesten Version, lädt sie, baut sich neu und startet wieder. "
+            Label mh = Design.Text("Der Starter sieht auf GitHub (" + StarterGitHub.Seite + ") nach der neuesten Version, lädt sie, baut sich neu und startet wieder. "
                   + "Heruntergeladene und entpackte Dateien werden danach gelöscht. starter.ini, Freigaben, Profile, Benchmarks und Logs bleiben erhalten.", 13, Design.Gedaempft, false);
             mh.MaximumSize = new Size(S(620), 0);
             mh.Margin = new Padding(0, S(8), 0, 0);
@@ -840,7 +904,7 @@ namespace ModellStarter
             githubKnopf.Click += delegate { GitHubEinspielen(); };
             starterKnopf = new Knopf("Aus ZIP-Datei einspielen …", KnopfArt.Sekundaer);
             starterKnopf.Margin = new Padding(0);
-            starterKnopf.Enabled = !Plattform.IstLinux;
+
             starterKnopf.Click += delegate { StarterEinspielen(); };
             mk.Controls.Add(githubKnopf);
             mk.Controls.Add(starterKnopf);
@@ -987,9 +1051,9 @@ namespace ModellStarter
         {
             laeuft = an;
             llamaKnopf.Enabled = claudeKnopf.Enabled = suchen.Enabled = !an;
-            llamaZipKnopf.Enabled = !an && !Plattform.IstLinux;
-            starterKnopf.Enabled = !an && !Plattform.IstLinux;
-            githubKnopf.Enabled = !an && !Plattform.IstLinux && starterNeueste.Length > 0;
+            llamaZipKnopf.Enabled = !an;
+            starterKnopf.Enabled = !an;
+            githubKnopf.Enabled = !an && starterNeueste.Length > 0;
             llamaOrdner.Enabled = claudeOrdner.Enabled = variante.Enabled = sichern.Enabled = !an;
         }
 
@@ -1080,13 +1144,13 @@ namespace ModellStarter
             bool llamaFehlt = llamaNummer == 0 && llamaInstalliert.Text.StartsWith("nicht");
             llamaKnopf.Text = llamaFehlt ? "llama.cpp installieren" : LlamaNeuer ? "llama.cpp aktualisieren" : "llama.cpp neu installieren";
             llamaKnopf.Art = llamaFehlt || LlamaNeuer ? KnopfArt.Primaer : KnopfArt.Sekundaer;
-            llamaKnopf.Enabled = !laeuft && !Plattform.IstLinux;
+            llamaKnopf.Enabled = !laeuft;
             claudeKnopf.Text = claudeVersion.Length == 0 && claudeInstalliert.Text.StartsWith("nicht") ? "Claude Code installieren"
                 : ClaudeNeuer || claudeVersion.Length == 0 ? "Claude Code aktualisieren" : "Claude Code neu holen";
             claudeKnopf.Art = ClaudeNeuer || claudeVersion.Length == 0 ? KnopfArt.Primaer : KnopfArt.Sekundaer;
             githubKnopf.Text = StarterNeuer ? "Version " + starterNeueste + " installieren" : "Von GitHub neu installieren";
             githubKnopf.Art = StarterNeuer ? KnopfArt.Primaer : KnopfArt.Sekundaer;
-            githubKnopf.Enabled = !laeuft && !Plattform.IstLinux && starterNeueste.Length > 0;
+            githubKnopf.Enabled = !laeuft && starterNeueste.Length > 0;
             llamaKnopf.Invalidate(); claudeKnopf.Invalidate(); githubKnopf.Invalidate();
             llamaKnopf.PerformLayout(); claudeKnopf.PerformLayout(); githubKnopf.PerformLayout();
         }
@@ -1104,12 +1168,6 @@ namespace ModellStarter
 
         void LlamaOrdnerPruefen()
         {
-            if (Plattform.IstLinux)
-            {
-                llamaStatus.ForeColor = Design.Gedaempft;
-                llamaStatus.Text = "Unter Linux wird llama.cpp selbst gebaut oder von " + LlamaUpdate.GitHubSeite + " geladen. Der Knopf ist hier deshalb aus.";
-                return;
-            }
             string ordner = konfig.Absolut(llamaOrdner.Text.Trim());
             string w = Wahl.Lesen(variante);
             string v = w == "auto" ? (llamaVariante.Length > 0 ? llamaVariante : LlamaUpdate.VarianteAusHersteller(GewaehlterHersteller())) : w;
@@ -1117,7 +1175,10 @@ namespace ModellStarter
             if (konfig.LlamaAusLmStudio && Netz.GleicherOrdner(ordner, konfig.LlamaOrdner))
                 text = "Das ist der Ordner von LM Studio. Besser einen eigenen Ordner wählen, LM Studio tauscht seine Dateien bei Updates selbst aus.";
             else if (File.Exists(Path.Combine(ordner, Plattform.LlamaServer)))
-                text = "Ersetzt llama-server und die DLLs in diesem Ordner, alte DLLs der bisherigen Variante werden entfernt. Modelle und andere Dateien bleiben. "
+                text = Plattform.IstLinux
+                    ? "Ersetzt llama-server und die Bibliotheken (lib*.so) in diesem Ordner, alte Bibliotheken der bisherigen Variante werden entfernt. Modelle und andere Dateien bleiben. "
+                      + "Mit „Eigene Datei einspielen …“ lässt sich auch ein llama.cpp-Paket (.tar.gz oder .zip) vom Rechner wählen."
+                    : "Ersetzt llama-server und die DLLs in diesem Ordner, alte DLLs der bisherigen Variante werden entfernt. Modelle und andere Dateien bleiben. "
                     + "Mit „Eigene ZIP-Datei einspielen …“ lässt sich auch eine llama.cpp-ZIP vom PC wählen, etwa ein eigener Build.";
             else if (Directory.Exists(ordner)) text = "Hier liegt noch kein llama-server. Die neue Version wird in diesen Ordner gelegt.";
             else text = "Der Ordner wird angelegt.";
@@ -1159,7 +1220,7 @@ namespace ModellStarter
             string v = w == "auto" ? (llamaVariante.Length > 0 ? llamaVariante : LlamaUpdate.VarianteAusHersteller(GewaehlterHersteller())) : w;
             if (LlamaUpdate.DateienWaehlen(release, v, cudaVorher).Count == 0)
             {
-                Hinweisfenster.Show(this, "In " + release.Tag + " gibt es keine Windows-Datei für " + LlamaUpdate.VarianteText(v) + ". Bitte eine andere Variante wählen.", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                Hinweisfenster.Show(this, "In " + release.Tag + " gibt es keine " + LlamaUpdate.SystemName + "-Datei für " + LlamaUpdate.VarianteText(v) + ". Bitte eine andere Variante wählen.", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -1178,14 +1239,14 @@ namespace ModellStarter
         // Eigene llama.cpp-ZIP(s) vom PC wählen und wie einen Download einspielen
         void LlamaZipEinspielen()
         {
-            if (laeuft || Plattform.IstLinux) return;
+            if (laeuft) return;
             string ziel = konfig.Absolut(llamaOrdner.Text.Trim());
             if (ziel.Length == 0) return;
             string[] zips;
             using (OpenFileDialog d = new OpenFileDialog())
             {
-                d.Title = "llama.cpp-ZIP wählen (bei CUDA auch die cudart-ZIP dazu markieren)";
-                d.Filter = "llama.cpp für Windows (*.zip)|*.zip";
+                d.Title = Plattform.IstLinux ? "llama.cpp-Paket wählen (.tar.gz oder .zip)" : "llama.cpp-ZIP wählen (bei CUDA auch die cudart-ZIP dazu markieren)";
+                d.Filter = Plattform.IstLinux ? "llama.cpp für Linux (*.tar.gz, *.zip)|*.tar.gz;*.tgz;*.zip|Alle Dateien|*" : "llama.cpp für Windows (*.zip)|*.zip";
                 d.Multiselect = true;
                 string downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
                 if (Directory.Exists(downloads)) d.InitialDirectory = downloads;
@@ -1254,16 +1315,16 @@ namespace ModellStarter
         // ---------------------------------------------------------------- Modell-Starter aus ZIP
 
         // Diese Dateien und Ordner gehören dem Benutzer und werden nie überschrieben
-        static readonly string[] Behalten = { "starter.ini", "freigaben.ini", "zustand.ini", "profile", "logs", "benchmarks", "src-alt", "llama", "llama-alt", "templates", "nachschlagewerk", "strata.ini", "chats", "searxng", "projekte.ini", "uebergabe.ini" };
+        static readonly string[] Behalten = { "starter.ini", "freigaben.ini", "zustand.ini", "profile", "logs", "benchmarks", "src-alt", "llama", "llama-alt", "templates", "nachschlagewerk", "strata.ini", "chats", "searxng", "projekte.ini", "uebergabe.ini", "netz.ini" };
 
         void StarterEinspielen()
         {
-            if (laeuft || Plattform.IstLinux) return;
+            if (laeuft) return;
             string zip;
             using (OpenFileDialog d = new OpenFileDialog())
             {
                 d.Title = "Neue Version des Modell-Starters wählen";
-                d.Filter = "Modell-Starter (*.zip)|*.zip";
+                d.Filter = Plattform.IstLinux ? "Modell-Starter (*.zip, *.tar.gz)|*.zip;*.tar.gz;*.tgz" : "Modell-Starter (*.zip)|*.zip";
                 string downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
                 if (Directory.Exists(downloads)) d.InitialDirectory = downloads;
                 if (d.ShowDialog(this) != DialogResult.OK) return;
@@ -1275,7 +1336,7 @@ namespace ModellStarter
         // neueste Fassung von GitHub laden und einspielen
         void GitHubEinspielen()
         {
-            if (laeuft || Plattform.IstLinux || starterNeueste.Length == 0) return;
+            if (laeuft || starterNeueste.Length == 0) return;
             string zip = Path.Combine(Path.GetTempPath(), "modell-starter-github.zip");
             string v = starterNeueste;
             Sperren(true);
@@ -1333,7 +1394,7 @@ namespace ModellStarter
             Cursor = Cursors.Default;
 
             if (Hinweisfenster.Show(this, "Version " + version + " einspielen? Installiert ist " + Hauptfenster.Version + ".\n\n"
-                + "Der Starter schließt sich, baut die neue Version mit build.cmd und startet sie wieder. Ein laufender Server und die Claude-Code-Sitzungen "
+                + "Der Starter schließt sich, baut die neue Version mit " + (Plattform.IstLinux ? "build.sh" : "build.cmd") + " und startet sie wieder. Ein laufender Server und die Claude-Code-Sitzungen "
                 + "laufen dabei weiter, die neue Version übernimmt sie. "
                 + "Deine Einstellungen, Freigaben, Profile, Benchmarks und Logs bleiben. Klappt alles, werden die entpackten Dateien"
                 + (geladen ? ", der Download" : "") + " und die Sicherung der alten Quelle (src-alt) danach gelöscht.",
@@ -1355,6 +1416,8 @@ namespace ModellStarter
                 Hinweisfenster.Show(this, "Die bisherige Quelle ließ sich nicht sichern: " + ex.Message + "\n\nEs wurde nichts verändert.", Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
+
+            if (Plattform.IstLinux) { LinuxEinspielen(quelle, zwischen, geladen ? zip : null, version, ziel); return; }
 
             // Skript: wartet, bis dieser Starter zu ist (dann ist keine Datei mehr gesperrt), kopiert die neuen Dateien,
             // baut neu und startet die neue Version. Eigene Dateien (Behalten) werden nie überschrieben.
@@ -1412,6 +1475,46 @@ namespace ModellStarter
             {
                 Hinweisfenster.Show(this, "Das Einspielen ließ sich nicht starten (" + ex.Message
                     + ").\n\nDie neue Version liegt entpackt in " + quelle + ". Bitte den Starter schließen, den Inhalt in den Starter-Ordner kopieren und build.cmd doppelklicken.", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            NeustartGewuenscht = true;
+            Close();
+        }
+
+        // Linux: dasselbe als Bash-Skript in einem Terminalfenster. Dateien sind hier nicht gesperrt, gewartet wird
+        // trotzdem, damit die neue Version erst startet, wenn die alte zu ist.
+        void LinuxEinspielen(string quelle, string zwischen, string zip, string version, string ziel)
+        {
+            int pid = Process.GetCurrentProcess().Id;
+            StringBuilder sb = new StringBuilder();
+            sb.Append("echo \"Warte, bis der Modell-Starter geschlossen ist ...\"\n");
+            sb.Append("for i in $(seq 30); do kill -0 " + pid + " 2>/dev/null || break; sleep 1; done\n");
+            sb.Append("kill -9 " + pid + " 2>/dev/null\n");
+            sb.Append("cd " + Plattform.Zitat(ziel) + " || exit 1\n");
+            sb.Append("echo \"Kopiert Version " + version + " ...\"\n");
+            sb.Append("rm -f src/*.cs\n");
+            List<string> aus = new List<string>(Behalten);
+            aus.AddRange(new string[] { "ModellStarter.exe", ".gitignore", ".gitattributes", "README.md", ".github" });
+            sb.Append("behalten=\" " + string.Join(" ", aus.ToArray()) + " \"\n");
+            sb.Append("shopt -s dotglob\n");
+            sb.Append("for e in " + Plattform.Zitat(quelle) + "/*; do\n");
+            sb.Append("  n=\"$(basename \"$e\")\"\n");
+            sb.Append("  case \"$behalten\" in *\" $n \"*) [ -e \"$n\" ] && continue ;; esac\n");
+            sb.Append("  cp -a \"$e\" . || { echo; echo \"Kopieren hat nicht geklappt. Die bisherige Quelle liegt in src-alt.\"; exit 1; }\n");
+            sb.Append("done\n");
+            sb.Append("chmod +x *.sh werkzeuge/*.sh 2>/dev/null\n");
+            sb.Append("echo \"Baut Version " + version + " ...\"\n");
+            sb.Append("bash build.sh --ohne-pause || { echo; echo \"Das Bauen hat nicht geklappt. Die bisherige Quelle liegt in src-alt.\"; echo \"Bitte dieses Fenster abfotografieren und an Claude schicken.\"; exit 1; }\n");
+            sb.Append("echo \"Räumt auf ...\"\n");
+            sb.Append("rm -rf " + Plattform.Zitat(zwischen) + "\n");
+            if (zip != null) sb.Append("rm -f " + Plattform.Zitat(zip) + "\n");
+            sb.Append("rm -rf src-alt\n");
+            sb.Append("setsid nohup bash ./starter.sh >/dev/null 2>&1 < /dev/null &\n");
+            sb.Append("sleep 2\n");
+            if (Plattform.ImTerminal("Modell-Starter wird aktualisiert", sb.ToString(), ziel, false, 0) == -2)
+            {
+                Hinweisfenster.Show(this, "Kein Terminalprogramm gefunden. Die neue Version liegt entpackt in " + quelle
+                    + ".\n\nBitte den Starter schließen, den Inhalt in den Starter-Ordner kopieren und build.sh ausführen.", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             NeustartGewuenscht = true;
