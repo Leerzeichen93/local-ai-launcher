@@ -1,0 +1,122 @@
+#!/bin/bash
+# claude-lokal: Claude Code auf diesem Linux-Rechner mit dem Modell auf einem anderen Rechner im Heimnetz.
+# Dort muss der Modell-Starter laufen und den Server freigeben (Reiter „Server“, Karte „Heimnetz“).
+#
+#   claude-lokal --einrichten    Adresse und Schlüssel eintragen und die Verbindung prüfen
+#   claude-lokal --pruefen       nur die Verbindung prüfen
+#   claude-lokal [...]           Claude Code im aktuellen Ordner starten; alles Weitere geht an claude
+#
+# Das normale „claude“ mit dem Abo bleibt unberührt: claude-lokal benutzt einen eigenen Datenordner
+# (~/.claude-lokal) und setzt die Verbindung nur für den eigenen Aufruf.
+
+set -u
+KONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/claude-lokal/verbindung"
+ADRESSE=""
+SCHLUESSEL=""
+CODE=""
+ANTWORT=""
+
+fehler() { echo "$*" >&2; exit 1; }
+
+laden() {
+  [ -f "$KONFIG" ] || return 1
+  local name wert
+  while IFS='=' read -r name wert; do
+    case "$name" in
+      adresse) ADRESSE="$wert" ;;
+      schluessel) SCHLUESSEL="$wert" ;;
+    esac
+  done < "$KONFIG"
+  [ -n "$ADRESSE" ] && [ -n "$SCHLUESSEL" ]
+}
+
+# Fragt den Server ab: Ergebnis in CODE (000 = nicht erreichbar) und ANTWORT.
+# Der Schlüssel geht über die Standardeingabe an curl, damit er nicht in der Prozessliste steht.
+abfragen() {
+  local aus
+  aus="$(printf 'header = "Authorization: Bearer %s"\n' "$SCHLUESSEL" \
+    | curl -s --noproxy '*' --connect-timeout 5 --max-time 20 -K - -w '\n%{http_code}' "http://$ADRESSE$1")"
+  CODE="${aus##*$'\n'}"
+  ANTWORT="${aus%$'\n'*}"
+}
+
+# Verbindung und Schlüssel prüfen; setzt KONTEXT (Tokens je Platz)
+pruefen() {
+  KONTEXT=""
+  abfragen /props
+  case "$CODE" in
+    200) ;;
+    401|403) echo "Der Server unter $ADRESSE lehnt den Schlüssel ab. Neu eintragen mit: claude-lokal --einrichten" >&2; return 1 ;;
+    503) echo "Das Modell lädt noch. Bitte warten, bis im Modell-Starter „Bereit“ steht." >&2; return 1 ;;
+    000)
+      echo "Unter $ADRESSE antwortet niemand. Bitte prüfen:" >&2
+      echo "  - Ist der andere Rechner an, und steht im Modell-Starter „Bereit“?" >&2
+      echo "  - War „Im Heimnetz freigeben“ schon vor dem Serverstart an?" >&2
+      echo "  - Ist dort die Firewall eingerichtet und das Netz als privat eingestuft?" >&2
+      echo "  - Stimmt die Adresse noch? Sie steht im Modell-Starter in der Karte „Heimnetz“." >&2
+      return 1 ;;
+    *) echo "Unerwartete Antwort von $ADRESSE (HTTP $CODE). Läuft dort der Modell-Starter mit llama.cpp?" >&2; return 1 ;;
+  esac
+  KONTEXT="$(printf '%s' "$ANTWORT" | grep -o '"n_ctx"[[:space:]]*:[[:space:]]*[0-9]*' | head -n 1 | grep -o '[0-9]*$')"
+  if [ -z "$KONTEXT" ]; then
+    echo "Der Server unter $ADRESSE nennt keine Kontextgröße. Läuft dort der Modell-Starter mit llama.cpp?" >&2
+    return 1
+  fi
+}
+
+einrichten() {
+  local a s
+  laden
+  echo "Adresse und Schlüssel stehen im Modell-Starter im Reiter „Server“ in der Karte „Heimnetz“."
+  read -r -p "Adresse, z. B. 192.168.178.20:8080${ADRESSE:+ [$ADRESSE]}: " a || exit 1
+  read -r -p "Zugangsschlüssel${SCHLUESSEL:+ [unverändert]}: " s || exit 1
+  a="${a//[[:space:]]/}"; a="${a#http://}"; a="${a%/}"
+  s="${s//[[:space:]]/}"
+  a="${a:-$ADRESSE}"; s="${s:-$SCHLUESSEL}"
+  case "$a" in *:*) ;; ?*) a="$a:8080" ;; esac
+  [[ "$a" =~ ^[A-Za-z0-9.-]+:[0-9]+$ ]] || fehler "Das ist keine gültige Adresse: $a"
+  [[ "$s" =~ ^[A-Za-z0-9_-]+$ ]] || fehler "Der Schlüssel darf nur Buchstaben, Ziffern und Bindestriche enthalten."
+  mkdir -p "$(dirname "$KONFIG")" || exit 1
+  ( umask 077; printf 'adresse=%s\nschluessel=%s\n' "$a" "$s" > "$KONFIG" ) || exit 1
+  chmod 600 "$KONFIG"
+  ADRESSE="$a"; SCHLUESSEL="$s"
+  echo "Gespeichert in $KONFIG"
+}
+
+command -v curl >/dev/null 2>&1 || fehler "curl fehlt. Bitte installieren: sudo apt install curl"
+
+case "${1:-}" in
+  --einrichten)
+    einrichten
+    pruefen || exit 1
+    echo "Verbindung steht, Kontext $KONTEXT Tokens. Start im Projektordner mit: claude-lokal"
+    exit 0 ;;
+  --pruefen)
+    laden || fehler "Noch nicht eingerichtet. Bitte zuerst: claude-lokal --einrichten"
+    pruefen || exit 1
+    echo "Verbindung zu $ADRESSE steht, Kontext $KONTEXT Tokens."
+    exit 0 ;;
+esac
+
+laden || fehler "Noch nicht eingerichtet. Bitte zuerst: claude-lokal --einrichten"
+CLAUDE="$(command -v claude || true)"
+[ -n "$CLAUDE" ] || CLAUDE="$HOME/.local/bin/claude"
+[ -x "$CLAUDE" ] || fehler "Claude Code wurde nicht gefunden (claude)."
+pruefen || exit 1
+
+# Dieselben Werte wie beim Start aus dem Modell-Starter (src/ClaudeStarter.cs)
+unset ANTHROPIC_API_KEY CLAUDE_CODE_OAUTH_TOKEN CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_FOUNDRY
+export CLAUDE_CONFIG_DIR="$HOME/.claude-lokal"
+export ANTHROPIC_BASE_URL="http://$ADRESSE"
+export ANTHROPIC_AUTH_TOKEN="$SCHLUESSEL"
+export ANTHROPIC_MODEL=local
+export ANTHROPIC_DEFAULT_OPUS_MODEL=local
+export ANTHROPIC_DEFAULT_SONNET_MODEL=local
+export ANTHROPIC_DEFAULT_HAIKU_MODEL=local
+export CLAUDE_CODE_MAX_CONTEXT_TOKENS="$KONTEXT"
+export CLAUDE_CODE_ATTRIBUTION_HEADER=0
+export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+export ENABLE_TOOL_SEARCH=false
+export NO_PROXY="${ADRESSE%%:*}${NO_PROXY:+,$NO_PROXY}" no_proxy="${ADRESSE%%:*}${no_proxy:+,$no_proxy}"
+mkdir -p "$CLAUDE_CONFIG_DIR"
+exec "$CLAUDE" "$@"

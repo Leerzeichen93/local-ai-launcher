@@ -1,5 +1,20 @@
-Modell-Starter (Version 1.10)
+Modell-Starter (Version 1.11)
 ========================================
+
+Neu in 1.11: Modell im Heimnetz nutzen
+
+- Claude Code auf einem anderen Rechner kann jetzt mit dem Modell auf
+  diesem Rechner arbeiten. Reiter "Server", ganz unten die Karte
+  "Heimnetz": "Im Heimnetz freigeben" einschalten, "Firewall
+  einrichten" drücken, Server (neu) starten. Standard ist aus.
+- Der Starter erzeugt einen Zugangsschlüssel. Ohne ihn beantwortet
+  das Modell keine Anfragen. Er steht nur in netz.ini.
+- Freigegeben wird nur der Modellserver (llama.cpp), nicht der Starter
+  mit Terminal und Werkzeugen. Die Verbindung ist nicht verschlüsselt:
+  nur im eigenen Netz benutzen, keinen Port im Router öffnen.
+- Neuer Befehl claude-lokal für den anderen Rechner (Linux). Das
+  normale "claude" mit dem Abo bleibt dort unverändert.
+  Anleitung: HEIMNETZ.txt.
 
 Neu in 1.10: Linux-Version für Ubuntu
 

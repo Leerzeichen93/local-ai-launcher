@@ -6,7 +6,7 @@ Oberfläche für Windows und Linux (Ubuntu) zum Starten lokaler Sprachmodelle mi
 
 Erstellt mit Unterstützung von **Claude Opus 5.5** (Anthropic).
 
-Aktueller Stand: **Version 1.10** (Änderungen siehe [LIESMICH.txt](LIESMICH.txt)).
+Aktueller Stand: **Version 1.11** (Änderungen siehe [LIESMICH.txt](LIESMICH.txt)).
 
 ## Funktionen
 
@@ -16,6 +16,7 @@ Aktueller Stand: **Version 1.10** (Änderungen siehe [LIESMICH.txt](LIESMICH.txt
 - **Werkzeuge**: festlegen, welche Werkzeuge die KI nutzen darf (aus / fragt / erlaubt), Websuche über SearXNG.
 - **Gedächtnis und Nachschlagewerk**: eigene PDFs (Normen, Fachliteratur) als durchsuchbare Bibliothek (SQLite-Volltextsuche, PDF→Markdown, Texterkennung mit Tesseract), als MCP-Dienst für Claude Code.
 - **Benchmark**: Aufgabenpakete über mehrere Modelle und Durchläufe, Ergebnisse als CSV.
+- **Heimnetz**: Modellserver auf Wunsch für andere Rechner im eigenen Netz freigeben (mit Zugangsschlüssel, standardmäßig aus) und dort mit `claude-lokal` nutzen, siehe [HEIMNETZ.txt](HEIMNETZ.txt).
 - **Training**: eigene Modelle mit [Unsloth Studio](https://unsloth.ai/docs/get-started/unsloth-studio) nachtrainieren (LoRA/QLoRA): installieren, starten und öffnen aus dem Starter, Übersicht, welche Modellgrößen auf die Grafikkarte passen.
 - **Log** und **Hilfe** (F1, Fragezeichen an jeder Einstellung).
 

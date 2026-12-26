@@ -124,7 +124,18 @@ namespace ModellStarter
             T("Port",
                 "Die Nummer, unter der der Server erreichbar ist: http://127.0.0.1:Port.\n\n"
                 + "Nur ändern, wenn 8080 schon von einem anderen Programm belegt ist. Claude Code und die Weboberfläche bekommen den Port automatisch. "
-                + "Der Server ist nur auf diesem Rechner erreichbar, nicht im Netzwerk.");
+                + "Andere Rechner kommen nur an den Server, wenn du ihn darunter in der Karte „Heimnetz“ freigibst.");
+            T("Im Heimnetz freigeben",
+                "Andere Rechner in deinem Netz dürfen das Modell benutzen, z. B. Claude Code auf einem zweiten Laptop. Das Modell rechnet hier, die Dateien und Befehle bleiben auf dem anderen Rechner.\n\n"
+                + "Freigegeben wird nur der Modellserver, nicht der Starter mit Terminal und Werkzeugen. Ohne den Zugangsschlüssel antwortet das Modell nicht. "
+                + "Die Verbindung ist nicht verschlüsselt, deshalb nur im eigenen Netz benutzen und den Port nie im Router nach außen öffnen.\n\n"
+                + "Auf dem anderen Rechner richtet werkzeuge/claude-lokal die Verbindung ein. Die Weboberfläche fragt bei eingeschalteter Freigabe auch hier nach dem Schlüssel.");
+            T("Zugangsschlüssel",
+                "Den Schlüssel erzeugt der Starter. Er steht nur in der Datei netz.ini neben dem Starter, nicht im Log und nicht in der Kommandozeile.\n\n"
+                + "„Neu erzeugen“ sperrt alle bisherigen Rechner aus, sobald der Server neu startet.");
+            T("Firewall",
+                "Windows blockiert Zugriffe von anderen Rechnern. „Firewall einrichten“ legt eine Regel an, die llama-server nur in privaten Netzen und nur für Geräte im eigenen Teilnetz erlaubt. Windows fragt dabei nach Administratorrechten.\n\n"
+                + "Frühere Regeln für dieses llama-server ersetzt der Starter, weil eine alte Sperre sonst Vorrang hätte. Nach einem Wechsel des llama.cpp-Ordners ist die Regel neu fällig.");
             T("Weitere Parameter",
                 "Für llama-server-Parameter, die oben keinen eigenen Schalter haben, z. B. --threads 8 (Anzahl der CPU-Kerne).\n\n"
                 + "Modell, Alias, Host und Port setzt der Starter selbst, diese werden abgelehnt. "

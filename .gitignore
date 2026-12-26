@@ -26,6 +26,7 @@ benchmark.ini
 sitzungsnamen.ini
 projekte.ini
 uebergabe.ini
+netz.ini
 gescannt.txt
 *.db
 *.db-journal
@@ -37,6 +38,7 @@ werkzeuge/*
 !werkzeuge/claude-code-installieren.cmd
 !werkzeuge/claude-code-installieren.sh
 !werkzeuge/menue-eintrag.sh
+!werkzeuge/claude-lokal
 
 # Modelle und große Dateien
 *.gguf
