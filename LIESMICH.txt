@@ -1,5 +1,24 @@
-Modell-Starter (Version 1.11)
+Modell-Starter (Version 1.12)
 ========================================
+
+Neu in 1.12: Mistral Vibe als Alternative zu Claude Code
+
+- Im Reiter "Claude Code" lässt sich unter "Programm" jetzt Mistral
+  Vibe wählen, unter Windows und Linux. Beim ersten Mal "Vibe
+  installieren" drücken, später heißt der Knopf "Vibe aktualisieren".
+  Administratorrechte sind nicht nötig.
+- Vibe arbeitet nur mit dem lokalen Modell (llama.cpp oder Strata).
+  Ein Konto bei Mistral ist nicht nötig, Nutzungsdaten sind aus.
+- Projekte, Freigaben, Websuche, Nachschlagewerk, Gedächtnis und
+  Vorlagen gelten für beide Programme. "Frühere Sitzungen" zeigt die
+  Unterhaltungen beider, jede läuft in ihrem Programm weiter.
+- Kontext mindestens 32K, besser 64K oder mehr: Allein die Anweisungen
+  von Vibe belegen rund 9.000 Tokens.
+- Beim ersten Start in einem Projekt fragt Vibe, ob es dem Ordner
+  vertrauen soll. Nur dann liest es das Projekt-Gedächtnis.
+- "Als ZIP exportieren" nimmt nur die Sitzungen von Claude Code mit.
+- Claude Code funktioniert wie bisher. Vibe unter Windows ist noch
+  nicht getestet.
 
 Neu in 1.11: Modell im Heimnetz nutzen
 
