@@ -21,6 +21,7 @@ namespace ModellStarter
 
         public static string LlamaServer { get { return Exe("llama-server"); } }
         public static string Claude { get { return Exe("claude"); } }
+        public static string Vibe { get { return Exe("vibe"); } }
 
         // Datei, Ordner oder Link mit dem Standardprogramm öffnen
         public static void Oeffnen(string ziel)
@@ -79,8 +80,14 @@ namespace ModellStarter
         public static void LinuxTerminal(string skriptOrdner, string arbeitsordner,
             List<KeyValuePair<string, string>> umgebung, string befehl)
         {
+            LinuxTerminal(skriptOrdner, arbeitsordner, umgebung, befehl, "Claude Code", "claude-start.sh");
+        }
+
+        public static void LinuxTerminal(string skriptOrdner, string arbeitsordner,
+            List<KeyValuePair<string, string>> umgebung, string befehl, string name, string skriptName)
+        {
             Directory.CreateDirectory(skriptOrdner);
-            string skript = Path.Combine(skriptOrdner, "claude-start.sh");
+            string skript = Path.Combine(skriptOrdner, skriptName);
             StringBuilder sb = new StringBuilder();
             sb.Append("#!/bin/bash\n");
             sb.Append("# Vom Modell-Starter erzeugt, wird bei jedem Start überschrieben.\n");
@@ -90,9 +97,9 @@ namespace ModellStarter
                 else sb.Append("export " + p.Key + "=" + Zitat(p.Value) + "\n");
             }
             sb.Append("cd " + Zitat(arbeitsordner) + " || exit 1\n");
-            sb.Append("printf '\\033]0;Claude Code (lokal)\\007'\n");
+            sb.Append("printf '\\033]0;" + name + " (lokal)\\007'\n");
             sb.Append(befehl + "\n");
-            sb.Append("echo\necho \"Claude Code wurde beendet. Das Fenster bleibt offen.\"\nexec bash\n");
+            sb.Append("echo\necho \"" + name + " wurde beendet. Das Fenster bleibt offen.\"\nexec bash\n");
             File.WriteAllText(skript, sb.ToString(), new UTF8Encoding(false));
 
             TerminalStarten(skript, arbeitsordner);

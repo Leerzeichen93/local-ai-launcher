@@ -1,5 +1,5 @@
 // TerminalSeite.cs
-// Reiter „Terminal“: Claude Code läuft direkt im Starter.
+// Reiter „Terminal“: Claude Code oder Mistral Vibe läuft direkt im Starter.
 //   Der Starter öffnet Claude Code in einer klassischen Windows-Konsole (conhost) und setzt deren Fenster
 //   in diesen Reiter (SetParent). Mehrere Sitzungen gleichzeitig, oben als Knöpfe umschaltbar.
 //   „In eigenem Fenster“ löst die Sitzung wieder heraus. Klappt das Einbetten nicht (oder unter Linux),
@@ -159,7 +159,7 @@ namespace ModellStarter
             beenden.Click += delegate
             {
                 if (aktiv == null) return;
-                if (Hinweisfenster.Show(FindForm(), "Diese Claude-Code-Sitzung beenden? Sie lässt sich später im Reiter „Claude Code“ unter „Frühere Sitzungen“ weiterführen.",
+                if (Hinweisfenster.Show(FindForm(), "Diese Sitzung beenden? Sie lässt sich später im Reiter „Claude Code“ unter „Frühere Sitzungen“ weiterführen.",
                     "Terminal", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) Beenden(aktiv);
             };
             kopf.Controls.Add(beenden, 3, 0);
@@ -172,8 +172,8 @@ namespace ModellStarter
             wirt.Resize += delegate { Anordnen(); };
             wirt.Click += delegate { Fokus(); };
             leer = Design.Text(Plattform.IstLinux
-                ? "Unter Linux läuft Claude Code in einem eigenen Terminalfenster. Frühere Sitzungen führst du im Reiter „Claude Code“ weiter."
-                : "Hier läuft Claude Code, wenn im Reiter „Claude Code“ der Schalter „Im Starter anzeigen“ an ist. "
+                ? "Unter Linux laufen Claude Code und Vibe in einem eigenen Terminalfenster. Frühere Sitzungen führst du im Reiter „Claude Code“ weiter."
+                : "Hier läuft Claude Code oder Vibe, wenn im Reiter „Claude Code“ der Schalter „Im Starter anzeigen“ an ist. "
                 + "Starte dort eine neue Sitzung oder führe eine frühere weiter. Mehrere Sitzungen gleichzeitig gehen auch, oben kannst du umschalten.", 14, Design.Weiss, false);
             leer.AutoSize = false;
             leer.Size = new Size(S(720), S(90));
@@ -228,7 +228,7 @@ namespace ModellStarter
                               + "; " + diagnose
                             : Einbetten(p, h, titel, ordner);
                         if (grund != null && fehlschlag != null)
-                            fehlschlag("Claude Code läuft in einem eigenen Fenster (Einbetten hat nicht geklappt: " + grund + ").");
+                            fehlschlag("Die Sitzung läuft in einem eigenen Fenster (Einbetten hat nicht geklappt: " + grund + ").");
                     }));
                 }
                 catch { }
@@ -465,6 +465,13 @@ namespace ModellStarter
                 if (x.Behaelter != null) x.Behaelter.Visible = false;
             }
             KnoepfeZeigen();
+            Anordnen();
+        }
+
+        // anderes Programm gewählt (Claude Code / Mistral Vibe): „Letzte Sitzung fortsetzen“ gilt je Programm
+        public void ProgrammGewechselt()
+        {
+            fruehereFuer = null;
             Anordnen();
         }
 

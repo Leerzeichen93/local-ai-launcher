@@ -21,6 +21,7 @@ namespace ModellStarter
         public string Id = "", Datei = "", Ordner = "", Titel = "", ErsteFrage = "";
         public DateTime Zeit;
         public int Fragen;
+        public bool Vibe;      // Sitzung von Mistral Vibe (VibeStarter.cs), Datei ist dann ihr Ordner
     }
 
     static class ClaudeSitzungen
@@ -47,14 +48,19 @@ namespace ModellStarter
             IniDatei.Schreiben(NamenDatei(k), n);
         }
 
-        // Alle Sitzungen, neueste zuerst
+        // Alle Sitzungen von Claude Code und Mistral Vibe, neueste zuerst
         public static List<ClaudeSitzung> Lesen(Konfiguration k)
         {
             List<ClaudeSitzung> l = new List<ClaudeSitzung>();
             string w = Wurzel(k);
-            if (!Directory.Exists(w)) return l;
             Dictionary<string, string> namen = Namen(k);
-            foreach (string d in Directory.GetDirectories(w))
+            foreach (ClaudeSitzung v in VibeSitzungen.Lesen(k))
+            {
+                string n;
+                if (namen.TryGetValue(v.Id, out n) && n.Length > 0) v.Titel = n;
+                l.Add(v);
+            }
+            foreach (string d in Directory.Exists(w) ? Directory.GetDirectories(w) : new string[0])
             {
                 string[] dateien;
                 try { dateien = Directory.GetFiles(d, "*.jsonl"); } catch { continue; }
@@ -149,8 +155,13 @@ namespace ModellStarter
         // Sitzung löschen: Datei in den Papierkorb-Ordner des Starters verschieben (rückholbar)
         public static void Loeschen(Konfiguration k, ClaudeSitzung s)
         {
-            string ziel = Path.Combine(k.ClaudeDaten, "sitzungen-geloescht");
+            string ziel = Path.Combine(s.Vibe ? k.VibeDaten : k.ClaudeDaten, "sitzungen-geloescht");
             Directory.CreateDirectory(ziel);
+            if (s.Vibe)
+            {
+                Directory.Move(s.Datei, Path.Combine(ziel, s.Id + "__" + DateTime.Now.ToString("yyyyMMdd-HHmmss")));
+                return;
+            }
             string z = Path.Combine(ziel, Path.GetFileName(Path.GetDirectoryName(s.Datei)) + "__" + Path.GetFileName(s.Datei));
             if (File.Exists(z)) File.Delete(z);
             File.Move(s.Datei, z);
@@ -188,7 +199,7 @@ namespace ModellStarter
             konfig = k;
             Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
             AutoSize = true;
-            Titel("Frühere Sitzungen", "Hier machst du mit einer alten Unterhaltung weiter, auch nach einem Neustart von Modell oder Starter. Claude Code bekommt den ganzen bisherigen Verlauf wieder mit.");
+            Titel("Frühere Sitzungen", "Hier machst du mit einer alten Unterhaltung weiter, auch nach einem Neustart von Modell oder Starter. Claude Code oder Vibe bekommt den ganzen bisherigen Verlauf wieder mit.");
 
             FlowLayoutPanel r = new FlowLayoutPanel();
             r.AutoSize = true;
@@ -252,7 +263,7 @@ namespace ModellStarter
             foreach (Control c in liste.Controls) c.Dispose();
             liste.Controls.Clear();
             if (l.Count == 0)
-                liste.Controls.Add(Design.Text(alle.Count == 0 ? "Noch keine Sitzungen. Sie erscheinen hier, sobald Claude Code einmal mit dem Starter gearbeitet hat." : "Keine Sitzung passt.", 14, Design.Gedaempft, false));
+                liste.Controls.Add(Design.Text(alle.Count == 0 ? "Noch keine Sitzungen. Sie erscheinen hier, sobald Claude Code oder Vibe einmal mit dem Starter gearbeitet hat." : "Keine Sitzung passt.", 14, Design.Gedaempft, false));
             for (int i = 0; i < l.Count && i < anzahl; i++) liste.Controls.Add(Zeile(l[i]));
             liste.ResumeLayout();
             hinweis.Text = l.Count > anzahl ? (l.Count - anzahl) + " ältere Sitzungen. Hier klicken für mehr." : (l.Count > 0 ? l.Count + " Sitzungen" : "");
@@ -287,7 +298,7 @@ namespace ModellStarter
             EineZeile(t, 24);
             z.Controls.Add(t, 0, 0);
             string ort = s.Ordner.Length > 50 ? "…" + s.Ordner.Substring(s.Ordner.Length - 49) : s.Ordner;
-            Label u = Design.Text(ClaudeSitzungen.ZeitText(s.Zeit) + "  ·  " + s.Fragen + (s.Fragen == 1 ? " Frage" : " Fragen") + "  ·  " + ort, 13, Design.Gedaempft, false);
+            Label u = Design.Text(ClaudeSitzungen.ZeitText(s.Zeit) + "  ·  " + (s.Vibe ? "Mistral Vibe" : "Claude Code  ·  " + s.Fragen + (s.Fragen == 1 ? " Frage" : " Fragen")) + "  ·  " + ort, 13, Design.Gedaempft, false);
             EineZeile(u, 20);
             z.Controls.Add(u, 0, 1);
             Knopf w = new Knopf("Weiterführen", KnopfArt.Sekundaer);
@@ -309,7 +320,7 @@ namespace ModellStarter
             Knopf x = new Knopf("Löschen", KnopfArt.Sekundaer);
             x.Click += delegate
             {
-                if (Hinweisfenster.Show(FindForm(), "Sitzung „" + ClaudeSitzungen.Kurz(diese.Titel, 60) + "“ löschen?\n\nSie wird in den Ordner claude-daten\\sitzungen-geloescht verschoben und lässt sich von dort zurückholen.",
+                if (Hinweisfenster.Show(FindForm(), "Sitzung „" + ClaudeSitzungen.Kurz(diese.Titel, 60) + "“ löschen?\n\nSie wird in den Ordner " + (diese.Vibe ? "vibe-daten" : "claude-daten") + Path.DirectorySeparatorChar + "sitzungen-geloescht verschoben und lässt sich von dort zurückholen.",
                     "Frühere Sitzungen", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                 try { ClaudeSitzungen.Loeschen(konfig, diese); }
                 catch (Exception ex) { Hinweisfenster.Show(FindForm(), "Ging nicht (läuft die Sitzung noch?): " + ex.Message, "Frühere Sitzungen", MessageBoxButtons.OK, MessageBoxIcon.Warning); }

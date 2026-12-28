@@ -20,6 +20,8 @@ namespace ModellStarter
         public string VorlagenOrdner = "";
         public string ClaudeExe = "";
         public string ClaudeDaten = "";
+        public string VibeExe = "";
+        public string VibeDaten = "";
         public string ProjekteOrdner = "";
         public int Port = 8080;
         public string Grafikkarte = "";      // leer = noch nicht gewählt; auto, nvidia, amd, intel, keine
@@ -37,7 +39,7 @@ namespace ModellStarter
         // Ordner über dem Starter (bei …\ki\starter also …\ki)
         public string Basis { get { DirectoryInfo d = Directory.GetParent(ProgrammOrdner); return d != null ? d.FullName : ProgrammOrdner; } }
 
-        public static readonly string[] Schluessel = { "llama_ordner", "modelle_ordner", "vorlagen_ordner", "claude_exe", "claude_daten", "projekte_ordner" };
+        public static readonly string[] Schluessel = { "llama_ordner", "modelle_ordner", "vorlagen_ordner", "claude_exe", "claude_daten", "vibe_exe", "vibe_daten", "projekte_ordner" };
 
         public static Konfiguration Laden()
         {
@@ -75,6 +77,8 @@ namespace ModellStarter
             VorlagenOrdner = Wert("vorlagen_ordner", VorlagenSuchen);
             ClaudeExe = Wert("claude_exe", ClaudeSuchen);
             ClaudeDaten = Wert("claude_daten", delegate { return Path.Combine(Basis, "claude-daten"); });
+            VibeExe = Wert("vibe_exe", VibeSuchen);
+            VibeDaten = Wert("vibe_daten", delegate { return Path.Combine(Basis, "vibe-daten"); });
             ProjekteOrdner = Wert("projekte_ordner", delegate { return Path.Combine(Basis, "projekte"); });
         }
 
@@ -333,6 +337,20 @@ namespace ModellStarter
                     if (File.Exists(p)) return p;
             }
             return standard;
+        }
+
+        // Mistral Vibe: uv legt den Befehl nach ~/.local/bin, das Programm selbst in seinen Werkzeugordner
+        string VibeSuchen()
+        {
+            string profil = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            string standard = Path.Combine(profil, ".local", "bin", Plattform.Vibe);
+            if (File.Exists(standard)) return standard;
+            string imPfad = ImSuchpfad(Plattform.Vibe);
+            if (imPfad != null) return imPfad;
+            string uv = Plattform.IstLinux
+                ? Path.Combine(profil, ".local", "share", "uv", "tools", "mistral-vibe", "bin", Plattform.Vibe)
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "uv", "tools", "mistral-vibe", "Scripts", Plattform.Vibe);
+            return File.Exists(uv) ? uv : standard;
         }
 
         static string ImSuchpfad(string datei) { return Plattform.ImSuchpfad(datei); }

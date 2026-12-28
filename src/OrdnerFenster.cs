@@ -69,7 +69,9 @@ namespace ModellStarter
             Neu(t, "claude_exe", "Claude Code", Plattform.IstLinux ? "Programm claude" : "claude.exe (oder claude.cmd)", true, null);
             Neu(t, "vorlagen_ordner", "Chat-Vorlagen", "Ordner mit chat_template.jinja (nur für einzelne Modelle nötig)", false, null);
             Neu(t, "claude_daten", "Claude-Daten", "Eigener Einstellungsordner für Claude Code im lokalen Betrieb", false, null);
-            Neu(t, "projekte_ordner", "Projekte", "Standard-Arbeitsordner für Claude Code", false, null);
+            Neu(t, "vibe_exe", "Mistral Vibe", "Programm " + Plattform.Vibe + " (nur nötig, wenn du Vibe statt Claude Code nutzt)", true, null);
+            Neu(t, "vibe_daten", "Vibe-Daten", "Eigener Einstellungsordner für Mistral Vibe im lokalen Betrieb", false, null);
+            Neu(t, "projekte_ordner", "Projekte", "Standard-Arbeitsordner für Claude Code und Vibe", false, null);
 
             FlowLayoutPanel knoepfe = new FlowLayoutPanel();
             knoepfe.AutoSize = true;
@@ -157,6 +159,8 @@ namespace ModellStarter
                 case "vorlagen_ordner": return konfig.VorlagenOrdner;
                 case "claude_exe": return konfig.ClaudeExe;
                 case "claude_daten": return konfig.ClaudeDaten;
+                case "vibe_exe": return konfig.VibeExe;
+                case "vibe_daten": return konfig.VibeDaten;
                 default: return konfig.ProjekteOrdner;
             }
         }
@@ -194,6 +198,7 @@ namespace ModellStarter
                 {
                     d.Title = z.Name + " wählen";
                     d.Filter = Plattform.IstLinux ? "Alle Dateien|*"
+                        : z.Schluessel == "vibe_exe" ? "Mistral Vibe (vibe.exe)|vibe.exe|Programme (*.exe, *.cmd)|*.exe;*.cmd"
                         : "Claude Code (claude.exe, claude.cmd)|claude.exe;claude.cmd|Programme (*.exe, *.cmd)|*.exe;*.cmd";
                     if (File.Exists(jetzt)) { d.InitialDirectory = Path.GetDirectoryName(jetzt); d.FileName = Path.GetFileName(jetzt); }
                     if (d.ShowDialog(this) != DialogResult.OK) return;

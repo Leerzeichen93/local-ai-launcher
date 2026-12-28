@@ -37,6 +37,8 @@ gescannt.txt
 werkzeuge/*
 !werkzeuge/claude-code-installieren.cmd
 !werkzeuge/claude-code-installieren.sh
+!werkzeuge/vibe-installieren.cmd
+!werkzeuge/vibe-installieren.sh
 !werkzeuge/menue-eintrag.sh
 !werkzeuge/claude-lokal
 

@@ -4,6 +4,7 @@
 //   fragt    = Claude Code fragt jedes Mal nach (Standard von Claude Code)
 //   erlaubt  = ohne Nachfrage (--allowedTools)
 // Programme sind Befehle, die Claude Code über das Werkzeug Bash startet, z. B. "Bash(git *)".
+// Mistral Vibe bekommt dieselben Stufen über seine Konfigurationsdatei (VibeStarter.cs).
 // Gespeichert in freigaben.ini neben dem Starter. Nie --dangerously-skip-permissions.
 
 using System;
@@ -229,10 +230,17 @@ namespace ModellStarter
             return server;
         }
 
-        // Schreibt die MCP-Konfiguration für Claude Code; null = nichts aktiv
-        public string McpSchreiben()
+        // Werkzeuge der eigenen MCP-Server (WebsucheServer.cs, BibliothekServer.cs)
+        public static string[] McpWerkzeuge(string server)
         {
-            Dictionary<string, object> liste = new Dictionary<string, object>();
+            return server == "websuche" ? new string[] { "web_search", "read_webpage" }
+                : new string[] { "library_search", "library_read", "library_list", "pdf_to_markdown", "pdf_to_html" };
+        }
+
+        // Aktive MCP-Server: Name -> command, args, env
+        public Dictionary<string, Dictionary<string, object>> McpServer()
+        {
+            Dictionary<string, Dictionary<string, object>> liste = new Dictionary<string, Dictionary<string, object>>();
             if (WebAktiv)
             {
                 Dictionary<string, object> umg = new Dictionary<string, object>();
@@ -249,6 +257,13 @@ namespace ModellStarter
                 umg["NSW_PDFTOTEXT"] = Bibliothek.PdftotextFinden(konfig.ProgrammOrdner) ?? "";
                 liste["nachschlagewerk"] = Server(BibliothekExe, umg);
             }
+            return liste;
+        }
+
+        // Schreibt die MCP-Konfiguration für Claude Code; null = nichts aktiv
+        public string McpSchreiben()
+        {
+            Dictionary<string, Dictionary<string, object>> liste = McpServer();
             if (liste.Count == 0) return null;
             Dictionary<string, object> alle = new Dictionary<string, object>();
             alle["mcpServers"] = liste;
@@ -367,8 +382,8 @@ namespace ModellStarter
             laedt = true;
 
             // Grundeinstellung
-            Karte grund = NeueKarte(spalte, "Was Claude Code darf",
-                "Aus = gesperrt, das Modell kennt das Werkzeug nicht. Fragt = Claude Code fragt jedes Mal. Erlaubt = ohne Nachfrage. Gilt ab dem nächsten Start von Claude Code.");
+            Karte grund = NeueKarte(spalte, "Was Claude Code und Vibe dürfen",
+                "Aus = gesperrt, das Modell kennt das Werkzeug nicht. Fragt = Claude Code fragt jedes Mal. Erlaubt = ohne Nachfrage. Gilt ab dem nächsten Start und genauso für Mistral Vibe.");
             TableLayoutPanel mz = Zeile(grund, "Arbeitsweise", "Was für alles gilt, das unten nicht auf „Erlaubt“ steht.");
             modus = Wahl.Liste(new Wahl("default", Freigaben.ModusText("default")),
                                new Wahl("acceptEdits", Freigaben.ModusText("acceptEdits")),

@@ -2,7 +2,7 @@
 
 *(Programmname: Modell-Starter, `ModellStarter.exe`)*
 
-Oberfläche für Windows und Linux (Ubuntu) zum Starten lokaler Sprachmodelle mit **llama.cpp** (`llama-server`) oder **Strata** und zum Arbeiten mit **Claude Code** gegen das lokale Modell. Alles per Doppelklick, ohne Konsolenbefehle.
+Oberfläche für Windows und Linux (Ubuntu) zum Starten lokaler Sprachmodelle mit **llama.cpp** (`llama-server`) oder **Strata** und zum Arbeiten mit **Claude Code** oder **Mistral Vibe** gegen das lokale Modell. Alles per Doppelklick, ohne Konsolenbefehle.
 
 Erstellt mit Unterstützung von **Claude Opus 5.5** (Anthropic).
 
@@ -13,6 +13,7 @@ Aktueller Stand: **Version 1.11** (Änderungen siehe [LIESMICH.txt](LIESMICH.txt
 - **Server**: Modell auswählen, Einstellungen über Schalter, Dropdowns und Regler (Kontext, GPU-Schichten, Stapelgröße, Vorausschreiben …), Profile je Modell, Engine-Wahl llama.cpp oder Strata.
 - **Chat**: eigener Chat mit dem lokalen Modell, klappbare Gedanken, Token/s, Kontextanzeige.
 - **Claude Code**: Start gegen den lokalen Server, frühere Sitzungen weiterführen, eingebettetes Terminal.
+- **Mistral Vibe**: wählbare Alternative zu Claude Code mit denselben Freigaben und Projekten, Installation per Knopf.
 - **Werkzeuge**: festlegen, welche Werkzeuge die KI nutzen darf (aus / fragt / erlaubt), Websuche über SearXNG.
 - **Gedächtnis und Nachschlagewerk**: eigene PDFs (Normen, Fachliteratur) als durchsuchbare Bibliothek (SQLite-Volltextsuche, PDF→Markdown, Texterkennung mit Tesseract), als MCP-Dienst für Claude Code.
 - **Benchmark**: Aufgabenpakete über mehrere Modelle und Durchläufe, Ergebnisse als CSV.
@@ -45,6 +46,6 @@ Ausführlich: [EINRICHTUNG-LINUX.txt](EINRICHTUNG-LINUX.txt).
 | `src/websuche/` | MCP-Dienst Websuche |
 | `schrift/` | Schrift Inter (OFL-Lizenz) |
 | `bilder/` | Logo und Wasserzeichen |
-| `werkzeuge/` | Installationsskripte für Claude Code und den Menüeintrag (Linux); heruntergeladene Werkzeuge landen hier, werden aber nicht ins Repository übernommen |
+| `werkzeuge/` | Installationsskripte für Claude Code, Mistral Vibe und den Menüeintrag (Linux); heruntergeladene Werkzeuge landen hier, werden aber nicht ins Repository übernommen |
 
 Nicht im Repository (siehe `.gitignore`): gebaute `.exe`-Dateien, Modelle, Profile, Logs, Benchmark-Ergebnisse, Chats, Index-Datenbanken und persönliche Einstellungen.

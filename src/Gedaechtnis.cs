@@ -103,14 +103,31 @@ namespace ModellStarter
         // (@GEDAECHTNIS.md: Claude Code liest sie dann bei jedem Start mit). Aus: Block wird entfernt, die Datei bleibt.
 
         public const string ProjektDatei = "GEDAECHTNIS.md";
+        // Vibe liest AGENTS.md statt CLAUDE.md und kennt kein @Datei: dort steht deshalb eine Leseanweisung
+        public static void VorStartVibe(Konfiguration k)
+        {
+            try
+            {
+                string text = Lesen(k);
+                if (text == null) return;
+                string ziel = Path.Combine(k.VibeDaten, "AGENTS.md");
+                // eine selbst angelegte AGENTS.md bleibt, wie sie ist
+                if (File.Exists(ziel) && !File.ReadAllText(ziel, Encoding.UTF8).StartsWith(KopieAnfang)) return;
+                Directory.CreateDirectory(k.VibeDaten);
+                File.WriteAllText(ziel, KopieAnfang + " (Kopie von CLAUDE.md, bitte im Reiter „Gedächtnis“ ändern) -->\n" + text, new UTF8Encoding(false));
+            }
+            catch { }
+        }
+        const string KopieAnfang = "<!-- modell-starter:kopie";
+
         const string BlockAnfang = "<!-- modell-starter: projekt-gedaechtnis -->", BlockEnde = "<!-- /modell-starter: projekt-gedaechtnis -->";
 
-        public static void ProjektVorbereiten(string ordner, bool an)
+        public static void ProjektVorbereiten(string ordner, bool an, bool vibe)
         {
             try
             {
                 if (string.IsNullOrEmpty(ordner) || !Directory.Exists(ordner)) return;
-                string claudeMd = Path.Combine(ordner, "CLAUDE.md");
+                string claudeMd = Path.Combine(ordner, vibe ? "AGENTS.md" : "CLAUDE.md");
                 string alt = File.Exists(claudeMd) ? File.ReadAllText(claudeMd, Encoding.UTF8) : null;
                 string ohne = alt == null ? "" : BlockEntfernen(alt);
                 if (!an)
@@ -122,11 +139,11 @@ namespace ModellStarter
                 if (!File.Exists(gedaechtnis))
                     File.WriteAllText(gedaechtnis,
                         "# Projekt-Gedächtnis: " + Path.GetFileName(ordner.TrimEnd('\\', '/')) + "\n\n"
-                        + "Wird von Claude Code gepflegt. Du kannst hier auch selbst etwas ergänzen oder korrigieren.\n\n"
+                        + "Wird von der KI gepflegt. Du kannst hier auch selbst etwas ergänzen oder korrigieren.\n\n"
                         + "## Ziel und Stand\n\n## Entscheidungen\n\n## Offene Punkte\n", new UTF8Encoding(false));
                 string block = BlockAnfang + "\n"
                     + "## Projekt-Gedächtnis\n"
-                    + "@" + ProjektDatei + "\n\n"
+                    + (vibe ? "Lies zu Beginn jeder Sitzung " + ProjektDatei + " und, falls vorhanden, CLAUDE.md in diesem Ordner.\n\n" : "@" + ProjektDatei + "\n\n")
                     + "Führe " + ProjektDatei + " in diesem Ordner laufend mit: Trage jede wichtige Entscheidung (mit kurzer Begründung), "
                     + "Vorgaben des Nutzers, den aktuellen Stand und offene Punkte knapp und mit Datum ein, sobald sie feststehen, "
                     + "nicht erst am Ende. Halte die Datei kurz: Veraltetes korrigieren oder streichen statt nur anhängen. "

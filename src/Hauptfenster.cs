@@ -183,7 +183,7 @@ namespace ModellStarter
             knopfStopp.Click += delegate { server.Stoppen(); };
             knopfWeb = new Knopf("Weboberfläche öffnen", KnopfArt.AufNavy);
             knopfWeb.Click += delegate { WeboberflaecheOeffnen(); };
-            knopfClaude = new Knopf("Claude Code starten", KnopfArt.AufNavy);
+            knopfClaude = new Knopf(ProgrammName + " starten", KnopfArt.AufNavy);
             knopfClaude.Click += delegate { ClaudeCodeStarten(); };
 
             foreach (Control c in new Control[] { knopfStart, knopfStopp, knopfWeb, knopfClaude })
@@ -407,7 +407,7 @@ namespace ModellStarter
             {
                 string voll = Path.GetFullPath(ordner).TrimEnd('\\', '/');
                 foreach (ClaudeSitzung z in ClaudeSitzungen.Lesen(konfig))
-                    if (!string.IsNullOrEmpty(z.Ordner) && string.Equals(Path.GetFullPath(z.Ordner).TrimEnd('\\', '/'), voll, StringComparison.OrdinalIgnoreCase)) return true;
+                    if (z.Vibe == VibeGewaehlt && !string.IsNullOrEmpty(z.Ordner) && string.Equals(Path.GetFullPath(z.Ordner).TrimEnd('\\', '/'), voll, StringComparison.OrdinalIgnoreCase)) return true;
                 return false;
             };
             trainingSeite = new TrainingSeite(konfig);
@@ -461,7 +461,9 @@ namespace ModellStarter
         Schalter eingebettetSchalter, gedankenSchalter, projektGedaechtnisSchalter;
         ComboBox agentenWahl;         // parallele Unteragenten in Claude Code
         int laufendePlaetze = 1;      // -np des laufenden llama-servers
-        Label infoFreigaben;
+        Label infoFreigaben, infoWerkzeugsuche;
+        ComboBox programmWahl;        // Claude Code oder Mistral Vibe
+        Knopf vibeKnopf;
 
         Control BaueClaudeSeite()
         {
@@ -496,13 +498,18 @@ namespace ModellStarter
             Karte werte = new Karte();
             werte.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
             werte.AutoSize = true;
-            werte.Titel("So startet Claude Code", "Wie in claude-local.cmd. Was Claude Code darf, steht im Reiter „Werkzeuge“.");
+            werte.Titel("Programm und Start", "Beide arbeiten mit dem lokalen Modell im gewählten Projekt. Was sie dürfen, steht im Reiter „Werkzeuge“.");
+            programmWahl = Wahl.Liste(new Wahl("claude", "Claude Code (Anthropic)"), new Wahl("vibe", "Mistral Vibe (Mistral AI)"));
+            programmWahl.Width = S(420);
+            Wahl.Setzen(programmWahl, "claude");
+            programmWahl.SelectedIndexChanged += delegate { ZustandSpeichern(); ProgrammAnzeigen(); };
+            WahlZeile(werte, "Programm", programmWahl);
             infoServer = InfoZeile(werte, "Server");
             infoKontext = InfoZeile(werte, "Kontext");
             infoFreigaben = InfoZeile(werte, "Freigaben");
-            InfoZeile(werte, "Werkzeugsuche").Text = "aus – verhindert Fehler 500";
+            infoWerkzeugsuche = InfoZeile(werte, "Werkzeugsuche");
             infoClaudeDaten = InfoZeile(werte, "Konfiguration");
-            infoClaudeExe = InfoZeile(werte, "Programm");
+            infoClaudeExe = InfoZeile(werte, "Programmdatei");
             eingebettetSchalter = new Schalter("Im Starter anzeigen (Reiter „Terminal“) statt in eigenem Fenster");
             eingebettetSchalter.Margin = new Padding(0, S(14), 0, 0);
             eingebettetSchalter.Checked = !Plattform.IstLinux;
@@ -516,43 +523,41 @@ namespace ModellStarter
             gedankenSchalter.CheckedChanged += delegate { ZustandSpeichern(); };
             werte.Inhalt.Controls.Add(gedankenSchalter);
             // je Projekt eine GEDAECHTNIS.md, die Claude Code mitschreibt
-            projektGedaechtnisSchalter = new Schalter("Projekt-Gedächtnis: Claude Code schreibt wichtige Entscheidungen in GEDAECHTNIS.md im Projektordner");
+            projektGedaechtnisSchalter = new Schalter("Projekt-Gedächtnis: Die KI schreibt wichtige Entscheidungen in GEDAECHTNIS.md im Projektordner");
             projektGedaechtnisSchalter.Margin = new Padding(0, S(10), 0, 0);
             projektGedaechtnisSchalter.Checked = true;
             projektGedaechtnisSchalter.CheckedChanged += delegate { ZustandSpeichern(); };
             werte.Inhalt.Controls.Add(projektGedaechtnisSchalter);
             // parallele Agenten (CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS)
-            TableLayoutPanel agZeile = new TableLayoutPanel();
-            agZeile.ColumnCount = 2;
-            agZeile.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, S(180)));
-            agZeile.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            agZeile.AutoSize = true;
-            agZeile.Dock = DockStyle.Top;
-            agZeile.BackColor = Design.Flaeche;
-            agZeile.Margin = new Padding(0, S(12), 0, 0);
-            Label agName = Design.Text("Parallele Agenten", 14, Design.Gedaempft, false);
-            agName.Anchor = AnchorStyles.Left;
-            agZeile.Controls.Add(agName, 0, 0);
             agentenWahl = Wahl.Liste(new Wahl("auto", "Automatisch (so viele wie Plätze im Server, -np)"),
                 new Wahl("1", "1 (einer nach dem anderen)"), new Wahl("2", "2"), new Wahl("3", "3"), new Wahl("4", "4"), new Wahl("8", "8"),
-                new Wahl("0", "Wie Claude Code (bis 20)"));
+                new Wahl("0", "Keine eigene Grenze (Claude Code 20, Vibe 32)"));
             agentenWahl.Width = S(420);
             Wahl.Setzen(agentenWahl, "auto");
             agentenWahl.SelectedIndexChanged += delegate { ZustandSpeichern(); ClaudeInfoAktualisieren(); };
-            new ToolTip().SetToolTip(agentenWahl, "Wie viele Unteragenten Claude Code gleichzeitig arbeiten lassen darf. "
+            new ToolTip().SetToolTip(agentenWahl, "Wie viele Unteragenten gleichzeitig arbeiten dürfen. "
                 + "Jeder braucht einen eigenen Platz im Server; mehr Agenten als Plätze warten nur und lesen den Kontext neu ein.");
-            agZeile.Controls.Add(agentenWahl, 1, 0);
-            werte.Inhalt.Controls.Add(agZeile);
+            WahlZeile(werte, "Parallele Agenten", agentenWahl);
+            FlowLayoutPanel knoepfe = new FlowLayoutPanel();
+            knoepfe.AutoSize = true;
+            knoepfe.BackColor = Design.Flaeche;
+            knoepfe.Margin = new Padding(0, S(16), 0, 0);
             Knopf starten = new Knopf("Neue Sitzung starten", KnopfArt.Primaer);
-            starten.Margin = new Padding(0, S(16), 0, 0);
+            starten.Margin = new Padding(0, 0, S(8), 0);
             starten.Click += delegate { ClaudeCodeStarten(); };
-            werte.Inhalt.Controls.Add(starten);
+            knoepfe.Controls.Add(starten);
+            vibeKnopf = new Knopf("Vibe installieren", KnopfArt.Sekundaer);
+            vibeKnopf.Margin = new Padding(0);
+            vibeKnopf.Visible = false;
+            vibeKnopf.Click += delegate { VibeInstallieren(); };
+            knoepfe.Controls.Add(vibeKnopf);
+            werte.Inhalt.Controls.Add(knoepfe);
             spalte.Controls.Add(werte);
 
             // Frühere Sitzungen
             sitzungsKarte = new SitzungsKarte(konfig);
             sitzungsKarte.Projektordner = delegate { return projektFeld.Text.Trim(); };
-            sitzungsKarte.Weiterfuehren += delegate(ClaudeSitzung z) { ClaudeCodeStarten(z.Ordner, "--resume " + z.Id, z.Titel); };
+            sitzungsKarte.Weiterfuehren += delegate(ClaudeSitzung z) { ClaudeCodeStarten(z.Ordner, "--resume " + z.Id, z.Titel, z.Vibe); };
             sitzungsKarte.LetzteFortsetzen += delegate { ClaudeCodeStarten(null, "--continue", "Letzte Sitzung"); };
             sitzungsKarte.Gewachsen += delegate
             {
@@ -568,6 +573,69 @@ namespace ModellStarter
             spalte.Controls.Add(sitzungsKarte);
 
             return seite;
+        }
+
+        // Zeile mit Beschriftung links und Auswahlliste rechts
+        void WahlZeile(Karte k, string name, ComboBox wahl)
+        {
+            TableLayoutPanel z = new TableLayoutPanel();
+            z.ColumnCount = 2;
+            z.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, S(180)));
+            z.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            z.AutoSize = true;
+            z.Dock = DockStyle.Top;
+            z.BackColor = Design.Flaeche;
+            z.Margin = new Padding(0, S(12), 0, S(4));
+            Label l = Design.Text(name, 14, Design.Gedaempft, false);
+            l.Anchor = AnchorStyles.Left;
+            z.Controls.Add(l, 0, 0);
+            z.Controls.Add(wahl, 1, 0);
+            k.Inhalt.Controls.Add(z);
+        }
+
+        bool VibeGewaehlt { get { return programmWahl != null && Wahl.Lesen(programmWahl) == "vibe"; } }
+        string ProgrammName { get { return VibeGewaehlt ? "Mistral Vibe" : "Claude Code"; } }
+
+        // Knöpfe und Hinweise an das gewählte Programm anpassen
+        void ProgrammAnzeigen()
+        {
+            if (knopfClaude != null)
+            {
+                knopfClaude.Text = ProgrammName + " starten";
+                if (knopfClaude.Parent != null) knopfClaude.Parent.PerformLayout();
+            }
+            if (gedankenSchalter != null)
+                gedankenSchalter.Text = VibeGewaehlt ? "Gedanken des Modells anzeigen" : "Gedanken des Modells immer anzeigen (sonst mit Strg+O aufklappen)";
+            ClaudeInfoAktualisieren();
+            if (terminalSeite != null) terminalSeite.ProgrammGewechselt();
+        }
+
+        bool vibeInstallationLaeuft;
+
+        void VibeInstallieren()
+        {
+            if (vibeInstallationLaeuft) return;
+            vibeInstallationLaeuft = true;
+            vibeKnopf.Enabled = false;
+            System.Threading.Thread th = new System.Threading.Thread(delegate()
+            {
+                bool ok; string meldung;
+                try { ok = VibeStarter.Installieren(konfig, out meldung); }
+                catch (Exception ex) { ok = false; meldung = "Mistral Vibe ließ sich nicht installieren:\n" + ex.Message; }
+                try
+                {
+                    BeginInvoke(new Action(delegate
+                    {
+                        vibeInstallationLaeuft = false;
+                        vibeKnopf.Enabled = true;
+                        ClaudeInfoAktualisieren();
+                        Meldung(meldung, ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                    }));
+                }
+                catch { }
+            });
+            th.IsBackground = true;
+            th.Start();
         }
 
         Label InfoZeile(Karte k, string name)
@@ -1157,10 +1225,17 @@ namespace ModellStarter
         // ordnerVorgabe: Projektordner der Sitzung (null = Feld „Projektordner“); zusatz: --resume <ID> oder --continue
         void ClaudeCodeStarten(string ordnerVorgabe, string zusatz, string titel)
         {
+            ClaudeCodeStarten(ordnerVorgabe, zusatz, titel, VibeGewaehlt);
+        }
+
+        // vibe: Mistral Vibe statt Claude Code (eine frühere Sitzung läuft immer in ihrem eigenen Programm weiter)
+        void ClaudeCodeStarten(string ordnerVorgabe, string zusatz, string titel, bool vibe)
+        {
+            string programm = vibe ? "Mistral Vibe" : "Claude Code";
             if (aktuellesModell == null && !server.Laeuft) { Meldung("Bitte zuerst ein Modell wählen und den Server starten.", MessageBoxIcon.Information); return; }
             if (server.Status != ServerStatus.Bereit)
             {
-                DialogResult a = Hinweisfenster.Show(this, "Der Server ist noch nicht bereit. Claude Code kann erst arbeiten, wenn der Server läuft.\n\nTrotzdem starten?",
+                DialogResult a = Hinweisfenster.Show(this, "Der Server ist noch nicht bereit. " + programm + " kann erst arbeiten, wenn der Server läuft.\n\nTrotzdem starten?",
                     "Modell-Starter", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (a != DialogResult.Yes) return;
             }
@@ -1171,17 +1246,37 @@ namespace ModellStarter
                 return;
             }
             if (ordner.Length == 0) ordner = konfig.ProjekteOrdner;
+            if (vibe && zusatz == "--continue" && !ClaudeSitzungen.Lesen(konfig).Exists(delegate(ClaudeSitzung z) { return z.Vibe && Netz.GleicherOrdner(z.Ordner, ordner); }))
+            {
+                Meldung("In diesem Projekt gibt es noch keine Unterhaltung mit Mistral Vibe. Bitte „Mistral Vibe starten“ drücken.", MessageBoxIcon.Information);
+                return;
+            }
             try
             {
                 int port, kontext;
                 ClaudeWerte(out port, out kontext);
+                if (vibe && kontext > 0 && kontext < VibeStarter.KontextMindestens)
+                {
+                    Meldung("Der Kontext von " + kontext.ToString("N0") + " Tokens ist für Mistral Vibe zu klein. Bitte im Reiter „Server“ mindestens 32K einstellen, besser 64K oder mehr, und den Server neu starten.", MessageBoxIcon.Information);
+                    return;
+                }
                 if (!server.Laeuft) ClaudeStarter.Token = (StrataGewaehlt ? strataFeld.Einstellungen.AktiverSchluessel : heimnetz.AktiverSchluessel) ?? "local";
                 Gedaechtnis.VorStart(konfig, server.Laeuft ? server.ModellName : (StrataGewaehlt ? strataFeld.Einstellungen.Name : (aktuellesModell != null ? aktuellesModell.Name : "")), kontext);
                 bool einbetten = eingebettetSchalter != null && eingebettetSchalter.Checked && terminalSeite.Moeglich;
-                ClaudeStarter.GedankenEinstellen(konfig, gedankenSchalter == null || gedankenSchalter.Checked);
-                ClaudeStarter.MaxAgenten = AgentenZahl();
-                Gedaechtnis.ProjektVorbereiten(ordner, projektGedaechtnisSchalter == null || projektGedaechtnisSchalter.Checked);
-                Process p = ClaudeStarter.Starten(konfig, ordner, port, kontext, zusatz, einbetten);
+                bool gedanken = gedankenSchalter == null || gedankenSchalter.Checked;
+                Gedaechtnis.ProjektVorbereiten(ordner, projektGedaechtnisSchalter == null || projektGedaechtnisSchalter.Checked, vibe);
+                Process p;
+                if (vibe)
+                {
+                    Gedaechtnis.VorStartVibe(konfig);
+                    p = VibeStarter.Starten(konfig, ordner, port, kontext, AgentenZahl(), ServerTemperatur(), gedanken, zusatz, einbetten);
+                }
+                else
+                {
+                    ClaudeStarter.GedankenEinstellen(konfig, gedanken);
+                    ClaudeStarter.MaxAgenten = AgentenZahl();
+                    p = ClaudeStarter.Starten(konfig, ordner, port, kontext, zusatz, einbetten);
+                }
                 if (einbetten && p != null)
                 {
                     string name = titel ?? Path.GetFileName(ordner.TrimEnd('\\', '/'));
@@ -1192,7 +1287,16 @@ namespace ModellStarter
             catch (Exception ex) { Meldung(ex.Message, MessageBoxIcon.Error); }
         }
 
-        // Parallele Agenten für Claude Code: 0 = Standard von Claude Code; „auto“ = Plätze (-np) des llama-servers
+        // Eingestellte Temperatur: vom laufenden Server, sonst aus den aktuellen Einstellungen; null = nicht eingestellt
+        double? ServerTemperatur()
+        {
+            if (server.Laeuft) return VibeStarter.TemperaturAus(laufendeKommandozeile);
+            if (StrataGewaehlt || aktuellesModell == null) return null;
+            ServerEinstellungen e = EinstellungenFuer(aktuellesModell);
+            return e.SamplingAn ? e.Temp : (double?)null;
+        }
+
+        // Parallele Agenten: 0 = Standard des Programms; „auto“ = Plätze (-np) des llama-servers
         int AgentenZahl()
         {
             string w = agentenWahl != null ? Wahl.Lesen(agentenWahl) : "auto";
@@ -1220,10 +1324,19 @@ namespace ModellStarter
             ClaudeWerte(out port, out kontext);
             infoServer.Text = "http://127.0.0.1:" + port + (server.Laeuft ? "  (läuft)" : "  (noch nicht gestartet)");
             infoKontext.Text = kontext.ToString("N0") + " Tokens – folgt automatisch dem Server";
-            infoClaudeDaten.Text = konfig.ClaudeDaten;
+            bool vibe = VibeGewaehlt;
+            if (vibe && kontext > 0 && kontext < 65536) infoKontext.Text = kontext.ToString("N0") + " Tokens – für Vibe besser ab 64K";
+            infoClaudeDaten.Text = vibe ? konfig.VibeDaten : konfig.ClaudeDaten;
+            infoWerkzeugsuche.Text = vibe ? "macht Vibe selbst" : "aus – verhindert Fehler 500";
             if (werkzeugSeite != null) infoFreigaben.Text = Freigaben.Laden(konfig).Kurzfassung() + "  (Reiter Werkzeuge)";
-            bool da = File.Exists(konfig.ClaudeExe);
-            infoClaudeExe.Text = konfig.ClaudeExe + (da ? "" : "  – nicht gefunden");
+            string exe = vibe ? konfig.VibeExe : konfig.ClaudeExe;
+            bool da = File.Exists(exe);
+            if (vibeKnopf != null)
+            {
+                vibeKnopf.Visible = vibe;
+                vibeKnopf.Text = da ? "Vibe aktualisieren" : "Vibe installieren";
+            }
+            infoClaudeExe.Text = exe + (da ? "" : "  – nicht gefunden");
             infoClaudeExe.ForeColor = da ? Design.Tinte : Design.Schlecht;
         }
 
@@ -1349,8 +1462,10 @@ namespace ModellStarter
             if (gedankenSchalter != null && w.TryGetValue("claude_gedanken", out s)) gedankenSchalter.Checked = s != "nein";
             if (projektGedaechtnisSchalter != null && w.TryGetValue("projekt_gedaechtnis", out s)) projektGedaechtnisSchalter.Checked = s != "nein";
             if (agentenWahl != null && w.TryGetValue("claude_agenten", out s)) Wahl.Setzen(agentenWahl, s);
+            if (programmWahl != null && w.TryGetValue("programm", out s)) Wahl.Setzen(programmWahl, s == "vibe" ? "vibe" : "claude");
             Wahl.Setzen(engineWahl, zustandEngine);
             zustandGeladen = true;
+            ProgrammAnzeigen();
             EngineAnzeigen();
         }
 
@@ -1364,6 +1479,7 @@ namespace ModellStarter
                     + "modell=" + (aktuellesModell != null ? aktuellesModell.Pfad : "") + "\r\n"
                     + "projektordner=" + projektFeld.Text.Trim() + "\r\n"
                     + "engine=" + (StrataGewaehlt ? "strata" : "llama") + "\r\n"
+                    + "programm=" + (VibeGewaehlt ? "vibe" : "claude") + "\r\n"
                     + "claude_eingebettet=" + (eingebettetSchalter != null && eingebettetSchalter.Checked ? "ja" : "nein") + "\r\n"
                     + "claude_agenten=" + (agentenWahl != null ? Wahl.Lesen(agentenWahl) : "auto") + "\r\n"
                     + "projekt_gedaechtnis=" + (projektGedaechtnisSchalter == null || projektGedaechtnisSchalter.Checked ? "ja" : "nein") + "\r\n"
@@ -1391,7 +1507,7 @@ namespace ModellStarter
             }
             if (terminalSeite != null && terminalSeite.Anzahl > 0)
             {
-                DialogResult a2 = Hinweisfenster.Show(this, "Im Reiter „Terminal“ " + (terminalSeite.Anzahl == 1 ? "läuft noch eine Claude-Code-Sitzung" : "laufen noch " + terminalSeite.Anzahl + " Claude-Code-Sitzungen")
+                DialogResult a2 = Hinweisfenster.Show(this, "Im Reiter „Terminal“ " + (terminalSeite.Anzahl == 1 ? "läuft noch eine Sitzung" : "laufen noch " + terminalSeite.Anzahl + " Sitzungen")
                     + ". Sie werden beendet, lassen sich aber später unter „Frühere Sitzungen“ weiterführen.\n\nTrotzdem schließen?",
                     "Modell-Starter", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (a2 != DialogResult.Yes) { e.Cancel = true; return; }
@@ -1521,11 +1637,11 @@ namespace ModellStarter
                 string grund = null;
                 try { grund = terminalSeite.Wiederaufnehmen(s); } catch (Exception ex) { grund = ex.Message; }
                 if (grund == null) zurueck++;
-                else if (grund != "Sitzung beendet") { fehl++; LogZeileAnhaengen("[Starter] Eine Claude-Code-Sitzung ließ sich nicht wieder einbetten (" + grund + "), sie liegt als eigenes Fenster in der Taskleiste."); }
+                else if (grund != "Sitzung beendet") { fehl++; LogZeileAnhaengen("[Starter] Eine Sitzung aus dem Terminal ließ sich nicht wieder einbetten (" + grund + "), sie liegt als eigenes Fenster in der Taskleiste."); }
             }
             if (zurueck > 0)
             {
-                LogZeileAnhaengen("[Starter] " + (zurueck == 1 ? "Eine Claude-Code-Sitzung lief" : zurueck + " Claude-Code-Sitzungen liefen") + " während des Updates weiter und " + (zurueck == 1 ? "ist" : "sind") + " wieder im Reiter „Terminal“.");
+                LogZeileAnhaengen("[Starter] " + (zurueck == 1 ? "Eine Sitzung im Terminal lief" : zurueck + " Sitzungen im Terminal liefen") + " während des Updates weiter und " + (zurueck == 1 ? "ist" : "sind") + " wieder im Reiter „Terminal“.");
                 SeiteZeigen(3);
             }
         }
