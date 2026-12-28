@@ -35,6 +35,7 @@ gescannt.txt
 # Heruntergeladene Werkzeuge (Poppler, Tesseract, SQLite …), nur das Installationsskript bleibt
 werkzeuge/*
 !werkzeuge/claude-code-installieren.cmd
+!werkzeuge/*.sh
 
 # Modelle und große Dateien
 *.gguf

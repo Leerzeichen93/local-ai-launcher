@@ -307,8 +307,8 @@ namespace ModellStarter
             if (Plattform.IstLinux)
             {
                 k = NeueKarte("Einrichtung auf einem neuen Rechner", "Gilt für gängige Linux-Systeme (Ubuntu, Debian, Mint, Fedora, Arch). Ausführlich in EINRICHTUNG.txt im Ordner des Starters.");
-                Absatz(k, "1.  Mono einmal installieren, z. B. unter Ubuntu, Debian oder Mint mit: sudo apt install mono-complete");
-                Absatz(k, "2.  Einen Ordner anlegen, z. B. ~/ki, darin die Ordner llama, modelle und starter.");
+                Absatz(k, "1.  Ubuntu mit NVIDIA-Karte, alles in einem Schritt: den Starter nach ~/ki/starter entpacken und im Terminal einmal bash ~/ki/starter/werkzeuge/ubuntu-einrichten.sh ausführen. Das installiert Mono, baut llama.cpp mit CUDA nach ~/ki/llama, installiert auf Wunsch Claude Code und trägt den Starter ins Anwendungsmenü ein. Noch einmal ausführen aktualisiert llama.cpp. Danach weiter bei Punkt 4.");
+                Absatz(k, "2.  Andere Systeme: Mono installieren (Ubuntu ab 26.04 und Debian: sudo apt install mono-devel, ältere Ubuntu- und Mint-Versionen: mono-complete) und einen Ordner anlegen, z. B. ~/ki, darin die Ordner llama, modelle und starter.");
                 Absatz(k, "3.  llama.cpp von github.com/ggml-org/llama.cpp/releases laden (Linux-Datei, mit Grafikkarte die Vulkan-Version) und in den Ordner llama entpacken. Der Starter findet llama-server auch in Unterordnern wie build/bin.");
                 Absatz(k, "4.  Modelle als .gguf-Dateien (z. B. von huggingface.co) in den Ordner modelle legen. Unterordner sind erlaubt, Dateien nicht umbenennen.");
                 Absatz(k, "5.  Den Starter nach starter entpacken und starter.sh ausführen. Danach steht der Modell-Starter auch im Anwendungsmenü.");
