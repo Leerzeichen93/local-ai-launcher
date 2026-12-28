@@ -111,6 +111,9 @@ namespace ModellStarter
                     psi.EnvironmentVariables["LD_LIBRARY_PATH"] = string.IsNullOrEmpty(alt) ? libs : libs + ":" + alt;
                 }
 
+                // llama-server: Schlüssel über die Umgebung statt über die Kommandozeile, sonst stünde er im Log
+                if (engine == "llama" && !string.IsNullOrEmpty(schluessel)) psi.EnvironmentVariables["LLAMA_API_KEY"] = schluessel;
+
                 Process p = new Process();
                 p.StartInfo = psi;
                 p.EnableRaisingEvents = true;

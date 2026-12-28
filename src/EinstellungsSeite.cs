@@ -19,6 +19,7 @@ namespace ModellStarter
 
         public event Action Geaendert;
         public event Action StandardGewuenscht;
+        public event Action NetzGeaendert;
 
         // Bedienelemente
         ComboBox kontext, ladeart, flash, kvTyp, batch, ubatch, denken, denkFormat;
@@ -34,12 +35,21 @@ namespace ModellStarter
         GgufInfo modellInfo;
         string belegungsStand = "";
 
+        // Karte „Heimnetz“ (gilt für alle Modelle)
+        readonly Heimnetz netz;
+        Schalter netzAn;
+        TextBox netzAdresse, netzSchluessel;
+        Label netzStatus;
+        Knopf adresseKopieren, schluesselKopieren, schluesselNeu, firewall, netzwerkOeffnen;
+        int netzPruefung;             // nur das Ergebnis der letzten Prüfung zählt
+
         // Grafik- und Arbeitsspeicher des Rechners in GB (-1 = unbekannt), kommt vom Speichermonitor
         public Func<double> VramGesamtGb, RamGesamtGb;
 
-        public EinstellungsSeite(Konfiguration k)
+        public EinstellungsSeite(Konfiguration k, Heimnetz n)
         {
             konfig = k;
+            netz = n;
             AutoScroll = true;
             BackColor = Design.Hintergrund;
             Padding = new Padding(0, 0, Design.S(8), 0);
@@ -58,6 +68,7 @@ namespace ModellStarter
             BaueChat();
             BaueSampling();
             BaueSonstiges();
+            BaueHeimnetz();
         }
 
         // ------------------------------------------------------------ Aufbau-Helfer
@@ -299,7 +310,7 @@ namespace ModellStarter
             port.Font = Design.Schrift(14);
             port.Margin = new Padding(0, Design.S(4), 0, Design.S(4));
             port.ValueChanged += delegate { Melden(); };
-            Zeile(k, "Port", "Der Server lauscht immer nur auf 127.0.0.1.", port);
+            Zeile(k, "Port", "Nur auf diesem Rechner erreichbar, außer du gibst den Server unten im Heimnetz frei.", port);
 
             weitere = new TextBox();
             weitere.Font = Design.Festbreite(14);
@@ -312,6 +323,147 @@ namespace ModellStarter
             standard.Margin = new Padding(Design.S(250), Design.S(6), 0, 0);
             standard.Click += delegate { if (StandardGewuenscht != null) StandardGewuenscht(); };
             k.Inhalt.Controls.Add(standard);
+        }
+
+        // Freigabe für Claude Code auf einem anderen Rechner (Heimnetz.cs)
+        void BaueHeimnetz()
+        {
+            Karte k = NeueKarte("Heimnetz", "Claude Code auf einem anderen Rechner mit dem Modell auf diesem Rechner arbeiten lassen. Gilt für alle Modelle (llama.cpp).");
+
+            netzAn = new Schalter("Modellserver freigeben");
+            netzAn.Checked = netz.An;
+            netzAn.CheckedChanged += delegate
+            {
+                NetzSpeichern(delegate { netz.Einschalten(netzAn.Checked); });
+                NetzAnzeigen(true);
+                if (NetzGeaendert != null) NetzGeaendert();
+            };
+            Zeile(k, "Im Heimnetz freigeben", "Wirkt ab dem nächsten Serverstart. Nur in deinem eigenen Netz einschalten, nicht im Hotel oder Café.", netzAn);
+
+            netzAdresse = NurLesen(260);
+            adresseKopieren = KleinerKnopf("Kopieren", delegate { Kopieren(netzAdresse.Text); });
+            Zeile(k, "Adresse", "Diese Adresse braucht der andere Rechner.", netzAdresse, adresseKopieren);
+
+            netzSchluessel = NurLesen(320);
+            schluesselKopieren = KleinerKnopf("Kopieren", delegate { Kopieren(netzSchluessel.Text); });
+            schluesselNeu = KleinerKnopf("Neu erzeugen", delegate
+            {
+                if (Hinweisfenster.Show(FindForm(), "Der bisherige Schlüssel gilt nach dem nächsten Serverstart nicht mehr. Andere Rechner müssen dann den neuen eintragen.\n\nNeuen Schlüssel erzeugen?",
+                    "Heimnetz", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                NetzSpeichern(delegate { netz.SchluesselErneuern(); });
+                NetzAnzeigen(false);
+            });
+            Zeile(k, "Zugangsschlüssel", "Ohne ihn beantwortet der Server keine Anfragen.", netzSchluessel, schluesselKopieren, schluesselNeu);
+
+            netzStatus = Design.Text("", 13, Design.Gedaempft, false);
+            netzStatus.MaximumSize = new Size(Design.S(460), 0);
+            netzStatus.Margin = new Padding(0, Design.S(9), 0, Design.S(4));
+            firewall = KleinerKnopf("Firewall einrichten", delegate { FirewallEinrichten(); });
+            netzwerkOeffnen = KleinerKnopf("Netzwerkeinstellungen", delegate { try { Plattform.Oeffnen("ms-settings:network-status"); } catch { } });
+            Zeile(k, "Firewall", null, netzStatus, firewall, netzwerkOeffnen);
+
+            NetzAnzeigen(false);
+            HandleCreated += delegate { NetzAnzeigen(true); };
+        }
+
+        TextBox NurLesen(int breite)
+        {
+            TextBox t = new TextBox();
+            t.ReadOnly = true;
+            t.Font = Design.Festbreite(14);
+            t.Width = Design.S(breite);
+            t.Margin = new Padding(0, Design.S(8), Design.S(8), Design.S(4));
+            return t;
+        }
+
+        Knopf KleinerKnopf(string text, EventHandler klick)
+        {
+            Knopf b = new Knopf(text, KnopfArt.Sekundaer);
+            b.Margin = new Padding(0, Design.S(4), Design.S(8), Design.S(4));
+            b.Click += klick;
+            return b;
+        }
+
+        static void Kopieren(string text)
+        {
+            try { if (text.Length > 0) Clipboard.SetText(text); } catch { }
+        }
+
+        void NetzSpeichern(Action aenderung)
+        {
+            try { aenderung(); }
+            catch (Exception ex)
+            {
+                Hinweisfenster.Show(FindForm(), "Die Einstellung ließ sich nicht speichern und gilt nur, bis der Starter schließt:\n\n" + ex.Message, "Heimnetz", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        // pruefen: Firewall und Netzwerkprofil neu abfragen (Windows, im Hintergrund)
+        void NetzAnzeigen(bool pruefen)
+        {
+            if (netzAn == null) return;
+            bool an = netz.An;
+            System.Collections.Generic.List<string> adressen = an ? Heimnetz.Adressen() : null;
+            string text = "";
+            if (an)
+                foreach (string a in adressen) text += (text.Length > 0 ? "  oder  " : "") + a + ":" + (int)port.Value;
+            netzAdresse.Text = !an ? "" : text.Length > 0 ? text : "keine Verbindung zum Router gefunden";
+            netzSchluessel.Text = an ? netz.Schluessel : "";
+            adresseKopieren.Enabled = an && text.Length > 0;
+            schluesselKopieren.Enabled = schluesselNeu.Enabled = an;
+            if (!an)
+            {
+                netzPruefung++;
+                NetzStatus("Der Server ist nur auf diesem Rechner erreichbar.", Design.Gedaempft, false, false);
+                return;
+            }
+            if (Plattform.IstLinux)
+            {
+                NetzStatus("Ubuntu blockiert von Haus aus nichts. Ist die Firewall ufw an, muss sie den Port " + (int)port.Value + " für das Heimnetz erlauben.", Design.Gedaempft, false, false);
+                return;
+            }
+            if (!pruefen || !IsHandleCreated) return;
+            NetzStatus("Prüft Firewall und Netzwerk …", Design.Gedaempft, false, false);
+            int nr = ++netzPruefung;
+            string exe = konfig.LlamaServerExe;
+            System.Threading.Thread t = new System.Threading.Thread(delegate()
+            {
+                bool regel = netz.FirewallEingerichtet(exe);
+                bool oeffentlich = Heimnetz.NetzOeffentlich();
+                try
+                {
+                    BeginInvoke(new Action(delegate
+                    {
+                        if (nr != netzPruefung) return;
+                        string s = regel ? "Die Firewall lässt Rechner aus deinem privaten Netz zum Modellserver durch."
+                            : "Die Windows-Firewall ist für dieses llama-server noch nicht eingerichtet. Bitte vor dem Serverstart erledigen.";
+                        if (oeffentlich) s += "\nWindows stuft dein Netz als „öffentlich“ ein, dort bleibt der Server gesperrt. Bitte in den Netzwerkeinstellungen bei deiner Verbindung „Privates Netzwerk“ wählen.";
+                        NetzStatus(s, regel && !oeffentlich ? Design.Gedaempft : Design.Schlecht, !regel, oeffentlich);
+                    }));
+                }
+                catch { }
+            });
+            t.IsBackground = true;
+            t.Start();
+        }
+
+        void NetzStatus(string text, Color farbe, bool firewallKnopf, bool netzwerkKnopf)
+        {
+            netzStatus.Text = text;
+            netzStatus.ForeColor = farbe;
+            firewall.Visible = firewallKnopf;
+            netzwerkOeffnen.Visible = netzwerkKnopf;
+        }
+
+        void FirewallEinrichten()
+        {
+            Cursor = Cursors.WaitCursor;
+            string fehler;
+            try { fehler = netz.FirewallEinrichten(konfig.LlamaServerExe); }
+            catch (Exception ex) { fehler = ex.Message; }
+            Cursor = Cursors.Default;
+            if (fehler != null) Hinweisfenster.Show(FindForm(), fehler, "Firewall", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            NetzAnzeigen(true);
         }
 
         // ------------------------------------------------------------ Laden und Auslesen
@@ -376,6 +528,7 @@ namespace ModellStarter
 
             laden = false;
             Aktualisieren();
+            NetzAnzeigen(false);
         }
 
         void Melden()
@@ -383,6 +536,7 @@ namespace ModellStarter
             if (laden || e == null) return;
             Auslesen();
             Aktualisieren();
+            if (netz.An) NetzAnzeigen(false);
             if (Geaendert != null) Geaendert();
         }
 
