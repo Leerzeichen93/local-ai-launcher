@@ -6,7 +6,7 @@ Oberfläche für Windows und Linux (Ubuntu) zum Starten lokaler Sprachmodelle mi
 
 Erstellt mit Unterstützung von **Claude Opus 5.5** (Anthropic).
 
-Aktueller Stand: **Version 1.13** (Änderungen siehe [LIESMICH.txt](LIESMICH.txt)).
+Aktueller Stand: **Version 1.14** (Änderungen siehe [LIESMICH.txt](LIESMICH.txt)).
 
 ## Funktionen
 

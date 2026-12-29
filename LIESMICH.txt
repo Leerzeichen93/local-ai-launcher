@@ -1,5 +1,19 @@
-Modell-Starter (Version 1.13)
+Modell-Starter (Version 1.14)
 ========================================
+
+Neu in 1.14: Lesbare Schrift unter Linux, keine schwarzen Felder
+
+- Linux: Die Schrift wächst jetzt mit der Skalierung des Bildschirms.
+  Bisher waren bei 200 % nur Fenster und Abstände groß, die Schrift
+  blieb klein.
+- Linux: Neue und wieder aufgedeckte Fensterteile haben sofort ihre
+  richtige Farbe, statt bis zum Zeichnen schwarz zu sein.
+- Linux: Lange Seiten öffnen schneller, vor allem "Hilfe" und
+  "Gedächtnis".
+- Linux: Auswahllisten, Schieberegler, Zahlenfelder und Bildlaufleisten
+  passen farblich zur Oberfläche, hell und dunkel.
+- Läuft der Server über ein Update des Starters hinweg weiter, steht
+  oben "läuft seit ... Uhr" statt einer falschen Ladezeit.
 
 Neu in 1.13: CUDA unter Linux, gerechtere Benchmark-Wertung
 
