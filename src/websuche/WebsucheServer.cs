@@ -3,21 +3,62 @@
 // Der Modell-Starter trägt ihn beim Start von Claude Code ein (--mcp-config). Werkzeuge:
 //   web_search    Suche im Internet (Anbieter aus WEBSUCHE_ANBIETER: duckduckgo, brave, searxng)
 //   read_webpage  Webseite als Text lesen
+// Jeder Aufruf läuft in einem eigenen Thread und endet spätestens nach FRIST Sekunden mit einer Antwort.
+// So blockiert eine hängende Seite weder den Abbruch (Esc in Claude Code) noch die nächste Suche.
 // Einstellungen kommen über Umgebungsvariablen aus dem Reiter "Werkzeuge".
 // Wird von build.cmd als eigene Konsolen-Datei gebaut (zusammen mit src\Websuche.cs).
 
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Net;
 using System.Text;
+using System.Threading;
 using System.Web.Script.Serialization;
 
 namespace ModellStarter
 {
     static class WebsucheServer
     {
-        static readonly JavaScriptSerializer Js = new JavaScriptSerializer();
+        const int FRIST = 25;   // Sekunden je Aufruf, alles zusammen (Verbinden, Warten, Laden)
+        static readonly object schreibSperre = new object();
         static TextWriter aus;
+
+        // Ein laufender Werkzeugaufruf
+        class Aufruf
+        {
+            public bool Erledigt;            // beantwortet oder abgebrochen: es darf keine (weitere) Antwort folgen
+            public HttpWebRequest Anfrage;   // zum Abbrechen der Verbindung
+
+            // true nur für den Ersten, der den Aufruf abschließt
+            public bool Abschliessen()
+            {
+                lock (this) { if (Erledigt) return false; Erledigt = true; return true; }
+            }
+
+            public void Merken(HttpWebRequest r)
+            {
+                bool zuSpaet;
+                lock (this) { Anfrage = r; zuSpaet = Erledigt; }
+                if (zuSpaet) Trennen();
+            }
+
+            public void Trennen()
+            {
+                HttpWebRequest r;
+                lock (this) r = Anfrage;
+                if (r != null) ThreadPool.QueueUserWorkItem(delegate { try { r.Abort(); } catch { } });
+            }
+        }
+
+        static readonly Dictionary<string, Aufruf> laufende = new Dictionary<string, Aufruf>();
+
+        static JavaScriptSerializer NeuJs()
+        {
+            JavaScriptSerializer js = new JavaScriptSerializer();
+            js.MaxJsonLength = int.MaxValue;
+            return js;
+        }
 
         static string Umg(string n, string standard)
         {
@@ -27,7 +68,7 @@ namespace ModellStarter
 
         static int Main(string[] args)
         {
-            Js.MaxJsonLength = int.MaxValue;
+            ServicePointManager.DefaultConnectionLimit = 20;   // Standard sind 2 je Server: hängende Anfragen würden neue aufhalten
             // Testaufruf ohne Claude Code: websuche.exe --test "frage"
             if (args.Length >= 2 && args[0] == "--test")
             {
@@ -45,7 +86,7 @@ namespace ModellStarter
             {
                 if (zeile.Trim().Length == 0) continue;
                 Dictionary<string, object> nachricht;
-                try { nachricht = Js.DeserializeObject(zeile) as Dictionary<string, object>; }
+                try { nachricht = NeuJs().DeserializeObject(zeile) as Dictionary<string, object>; }
                 catch { Fehler(null, -32700, "Parse error"); continue; }
                 if (nachricht == null) continue;
                 try { Bearbeiten(nachricht); }
@@ -64,6 +105,12 @@ namespace ModellStarter
             bool hatId = n.TryGetValue("id", out id) && id != null;
             string methode = n.ContainsKey("method") ? n["method"] as string : null;
             Dictionary<string, object> p = n.ContainsKey("params") ? n["params"] as Dictionary<string, object> : null;
+            if (methode == "notifications/cancelled")
+            {
+                object rid;
+                if (p != null && p.TryGetValue("requestId", out rid) && rid != null) Abbrechen(rid);
+                return;
+            }
             if (methode == null || !hatId) return;   // Antworten und Benachrichtigungen (notifications/initialized …)
 
             switch (methode)
@@ -90,34 +137,78 @@ namespace ModellStarter
                     string name = p != null && p.ContainsKey("name") ? p["name"] as string : "";
                     Dictionary<string, object> a = p != null && p.ContainsKey("arguments") ? p["arguments"] as Dictionary<string, object> : null;
                     if (a == null) a = new Dictionary<string, object>();
-                    string text; bool fehler = false;
-                    try
-                    {
-                        if (name == "web_search")
-                        {
-                            int anzahl = 8;
-                            object o;
-                            if (a.TryGetValue("count", out o) && o != null) { try { anzahl = Convert.ToInt32(o); } catch { } }
-                            text = Suche(Str(a, "query"), anzahl);
-                        }
-                        else if (name == "read_webpage")
-                        {
-                            int max = 12000;
-                            object o;
-                            if (a.TryGetValue("max_chars", out o) && o != null) { try { max = Math.Max(1000, Math.Min(60000, Convert.ToInt32(o))); } catch { } }
-                            text = Websuche.SeiteLesen(Str(a, "url"), max);
-                        }
-                        else { Fehler(id, -32602, "Unknown tool: " + name); return; }
-                    }
-                    catch (Exception ex) { text = "Fehler: " + ex.Message; fehler = true; }
-                    Dictionary<string, object> inhalt = new Dictionary<string, object> { { "type", "text" }, { "text", text } };
-                    Antwort(id, new Dictionary<string, object> { { "content", new object[] { inhalt } }, { "isError", fehler } });
+                    if (name != "web_search" && name != "read_webpage") { Fehler(id, -32602, "Unknown tool: " + name); return; }
+                    Starten(id, name, a);
                     break;
                 }
                 default:
                     Fehler(id, -32601, "Method not found: " + methode);
                     break;
             }
+        }
+
+        static void Starten(object id, string name, Dictionary<string, object> a)
+        {
+            Aufruf aufruf = new Aufruf();
+            lock (laufende) laufende[id.ToString()] = aufruf;
+            Thread arbeit = new Thread(delegate()
+            {
+                string text; bool fehler = false;
+                Websuche.BeiAnfrage = aufruf.Merken;
+                try { text = Ausfuehren(name, a); }
+                catch (Exception ex) { text = "Fehler: " + ex.Message; fehler = true; }
+                Abschluss(id, aufruf, text, fehler);
+            });
+            arbeit.IsBackground = true;
+            Thread wache = new Thread(delegate()
+            {
+                if (arbeit.Join(FRIST * 1000)) return;
+                string was = name == "web_search" ? "Die Suche mit " + Websuche.AnbieterText(Umg("WEBSUCHE_ANBIETER", "duckduckgo")) : "Die Webseite";
+                Abschluss(id, aufruf, "Fehler: " + was + " hat nach " + FRIST + " Sekunden nicht geantwortet."
+                    + (name == "web_search" ? " Bitte im Starter im Reiter „Werkzeuge“ die Websuche testen oder einen anderen Anbieter wählen." : ""), true);
+                aufruf.Trennen();
+            });
+            wache.IsBackground = true;
+            arbeit.Start();
+            wache.Start();
+        }
+
+        static string Ausfuehren(string name, Dictionary<string, object> a)
+        {
+            object o;
+            if (name == "web_search")
+            {
+                int anzahl = 8;
+                if (a.TryGetValue("count", out o) && o != null) { try { anzahl = Convert.ToInt32(o); } catch { } }
+                return Suche(Str(a, "query"), anzahl);
+            }
+            int max = 12000;
+            if (a.TryGetValue("max_chars", out o) && o != null) { try { max = Math.Max(1000, Math.Min(60000, Convert.ToInt32(o))); } catch { } }
+            return Websuche.SeiteLesen(Str(a, "url"), max);
+        }
+
+        static void Abschluss(object id, Aufruf aufruf, string text, bool fehler)
+        {
+            if (!aufruf.Abschliessen()) return;
+            Vergessen(id, aufruf);
+            Dictionary<string, object> inhalt = new Dictionary<string, object> { { "type", "text" }, { "text", text } };
+            Antwort(id, new Dictionary<string, object> { { "content", new object[] { inhalt } }, { "isError", fehler } });
+        }
+
+        // Esc in Claude Code: Verbindung trennen, keine Antwort mehr schicken (so verlangt es MCP)
+        static void Abbrechen(object id)
+        {
+            Aufruf aufruf;
+            lock (laufende) if (!laufende.TryGetValue(id.ToString(), out aufruf)) return;
+            if (!aufruf.Abschliessen()) return;
+            Vergessen(id, aufruf);
+            aufruf.Trennen();
+        }
+
+        static void Vergessen(object id, Aufruf aufruf)
+        {
+            Aufruf a;
+            lock (laufende) if (laufende.TryGetValue(id.ToString(), out a) && a == aufruf) laufende.Remove(id.ToString());
         }
 
         static string Suche(string frage, int anzahl)
@@ -173,10 +264,16 @@ namespace ModellStarter
             return d.TryGetValue(k, out o) && o != null ? o.ToString() : "";
         }
 
+        static void Senden(Dictionary<string, object> r)
+        {
+            string zeile = NeuJs().Serialize(r);
+            lock (schreibSperre) aus.WriteLine(zeile);
+        }
+
         static void Antwort(object id, object ergebnis)
         {
             Dictionary<string, object> r = new Dictionary<string, object> { { "jsonrpc", "2.0" }, { "id", id }, { "result", ergebnis } };
-            aus.WriteLine(Js.Serialize(r));
+            Senden(r);
         }
 
         static void Fehler(object id, int code, string text)
@@ -186,7 +283,7 @@ namespace ModellStarter
                 { "jsonrpc", "2.0" }, { "id", id },
                 { "error", new Dictionary<string, object> { { "code", code }, { "message", text } } }
             };
-            aus.WriteLine(Js.Serialize(r));
+            Senden(r);
         }
     }
 }

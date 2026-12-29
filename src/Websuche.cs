@@ -41,6 +41,9 @@ namespace ModellStarter
             try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; } catch { }
         }
 
+        // Je Thread: erfährt von jeder neuen Anfrage, damit websuche.exe sie abbrechen kann
+        [ThreadStatic] public static Action<HttpWebRequest> BeiAnfrage;
+
         static HttpWebRequest Anfrage(string url)
         {
             Tls();
@@ -50,6 +53,7 @@ namespace ModellStarter
             r.ReadWriteTimeout = 20000;
             r.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
             r.Headers["Accept-Language"] = "de-DE,de;q=0.9,en;q=0.8";
+            if (BeiAnfrage != null) BeiAnfrage(r);
             return r;
         }
 
@@ -73,6 +77,8 @@ namespace ModellStarter
 
         // ------------------------------------------------------------ DuckDuckGo (HTML-Version)
 
+        const string DdgGesperrt = "DuckDuckGo blockiert gerade automatische Anfragen. In ein paar Minuten noch einmal versuchen oder einen anderen Anbieter wählen.";
+
         static List<SuchTreffer> DuckDuckGo(string frage)
         {
             HttpWebRequest r = Anfrage("https://html.duckduckgo.com/html/");
@@ -82,14 +88,23 @@ namespace ModellStarter
             r.ContentLength = daten.Length;
             using (Stream s = r.GetRequestStream()) s.Write(daten, 0, daten.Length);
             string html;
-            using (HttpWebResponse w = (HttpWebResponse)r.GetResponse())
+            try
             {
-                if ((int)w.StatusCode == 202) throw new Exception("DuckDuckGo blockiert gerade automatische Anfragen. In ein paar Minuten noch einmal versuchen oder einen anderen Anbieter wählen.");
-                html = Lesen(w);
+                using (HttpWebResponse w = (HttpWebResponse)r.GetResponse())
+                {
+                    if ((int)w.StatusCode == 202) throw new Exception(DdgGesperrt);
+                    html = Lesen(w);
+                }
+            }
+            catch (WebException ex)
+            {
+                HttpWebResponse h = ex.Response as HttpWebResponse;
+                if (h != null && ((int)h.StatusCode == 403 || (int)h.StatusCode == 429)) throw new Exception(DdgGesperrt);
+                throw;
             }
             List<SuchTreffer> l = DuckDuckGoLesen(html);
             if (l.Count == 0 && html.IndexOf("anomaly", StringComparison.OrdinalIgnoreCase) >= 0)
-                throw new Exception("DuckDuckGo blockiert gerade automatische Anfragen. In ein paar Minuten noch einmal versuchen oder einen anderen Anbieter wählen.");
+                throw new Exception(DdgGesperrt);
             return l;
         }
 

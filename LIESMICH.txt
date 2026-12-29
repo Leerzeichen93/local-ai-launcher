@@ -1,5 +1,19 @@
-Modell-Starter (Version 1.14)
+Modell-Starter (Version 1.15)
 ========================================
+
+Neu in 1.15: Websuche bleibt nicht mehr hängen
+
+- Jede Suche und jeder Webseitenabruf endet nach höchstens 25 Sekunden,
+  notfalls mit einer verständlichen Fehlermeldung.
+- Esc in Claude Code bricht die Suche jetzt wirklich ab. Bisher lief sie
+  im Hintergrund weiter und hielt die nächste Suche auf.
+- Mehrere Suchen laufen gleichzeitig, eine langsame Webseite bremst die
+  anderen nicht mehr.
+- Lehnt DuckDuckGo automatische Anfragen ab, steht das jetzt so in der
+  Meldung. Dann hilft ein anderer Anbieter: Reiter "Werkzeuge", Karte
+  "Websuche im Internet".
+- Nach dem Update Claude Code einmal beenden und neu starten, damit es
+  den neuen Suchdienst nutzt.
 
 Neu in 1.14: Lesbare Schrift unter Linux, keine schwarzen Felder
 
