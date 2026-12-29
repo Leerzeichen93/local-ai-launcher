@@ -344,6 +344,7 @@ namespace ModellStarter
         {
             using (Form f = new Form())
             {
+                LinuxAnzeige.Begleiten(f);
                 f.Text = titel;
                 f.FormBorderStyle = FormBorderStyle.FixedDialog;
                 f.MinimizeBox = f.MaximizeBox = false;

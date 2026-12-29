@@ -47,6 +47,7 @@ namespace ModellStarter
         public static Image AppSymbol, Wasserzeichen;
 
         static float skalierung = 1f;
+        static float schriftFaktor = 1f;   // nur Linux; Windows rechnet Schriftgrößen selbst um
         static FontFamily normal, halbfett;
         static readonly PrivateFontCollection eigeneSchriften = new PrivateFontCollection();
 
@@ -56,7 +57,8 @@ namespace ModellStarter
 
         public static void Einrichten(string programmOrdner)
         {
-            using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) skalierung = g.DpiX / 96f;
+            if (Plattform.IstLinux) skalierung = schriftFaktor = LinuxAnzeige.Skalierung;   // Mono vergrößert Schriften nicht selbst
+            else using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) skalierung = g.DpiX / 96f;
             Verweise.Grundordner.Clear();
             Verweise.Grundordner.Add(programmOrdner);
             try { Verweise.Grundordner.Add(Path.GetDirectoryName(programmOrdner.TrimEnd('\\', '/'))); } catch { }
@@ -97,6 +99,7 @@ namespace ModellStarter
             }
             if (normal == null) normal = Familie("Segoe UI");
             if (halbfett == null) halbfett = Familie("Segoe UI Semibold") ?? normal;
+            LinuxAnzeige.Grundschrift(Schrift(13));
         }
 
         static Image BildLaden(string pfad)
@@ -136,13 +139,14 @@ namespace ModellStarter
         public static int S(int pixel) { return (int)Math.Round(pixel * skalierung); }
 
         // Schriftgrößen werden in Pixeln angegeben wie in der Designvorlage
-        public static Font Schrift(float pixel) { return new Font(normal, pixel * 0.75f, FontStyle.Regular); }
+        static float Punkte(float pixel) { return pixel * 0.75f * schriftFaktor; }
+        public static Font Schrift(float pixel) { return new Font(normal, Punkte(pixel), FontStyle.Regular); }
         public static Font SchriftHalbfett(float pixel)
         {
-            if (halbfett == normal) return new Font(normal, pixel * 0.75f, FontStyle.Bold);
-            return new Font(halbfett, pixel * 0.75f, FontStyle.Regular);
+            if (halbfett == normal) return new Font(normal, Punkte(pixel), FontStyle.Bold);
+            return new Font(halbfett, Punkte(pixel), FontStyle.Regular);
         }
-        public static Font Festbreite(float pixel) { return new Font("Consolas", pixel * 0.75f, FontStyle.Regular); }
+        public static Font Festbreite(float pixel) { return new Font("Consolas", Punkte(pixel), FontStyle.Regular); }
 
         public static GraphicsPath RundRechteck(Rectangle r, int radius)
         {
@@ -159,7 +163,16 @@ namespace ModellStarter
 
         public static Label Text(string text, float pixel, Color farbe, bool halbfett)
         {
-            Label l = new VerweisText();   // erkennt Webadressen und Ordnerpfade als Links
+            // VerweisText erkennt Webadressen und Ordnerpfade als Links. Mono vermisst solche Beschriftungen bei jeder
+            // Größenänderung Zeichen für Zeichen neu; für lange feste Texte ohne Links reicht dort die einfache.
+            Label l;
+            if (Plattform.IstLinux && text.Length >= 80 && Verweise.Finden(text).Count == 0)
+            {
+                l = new LangerText();
+                l.UseMnemonic = false;
+                l.ContextMenuStrip = Kopiermenue.Beschriftung;
+            }
+            else l = new VerweisText();
             l.AutoSize = true;
             l.Font = halbfett ? SchriftHalbfett(pixel) : Schrift(pixel);
             l.ForeColor = farbe;

@@ -836,6 +836,7 @@ namespace ModellStarter
             konfig = k;
             this.serverLaeuft = serverLaeuft;
             this.serverStoppen = serverStoppen;
+            LinuxAnzeige.Begleiten(this);
             Text = "Aktualisieren";
             Font = Design.Schrift(14);
             BackColor = Design.Flaeche;

@@ -15,6 +15,9 @@ namespace ModellStarter
         [STAThread]
         static void Main()
         {
+            // Linux: Bildschirmskalierung lesen, muss vor allem anderen kommen
+            LinuxAnzeige.Vorbereiten();
+
             // Scharfe Darstellung bei Windows-Skalierung (z. B. 150 %)
             try { SetProcessDPIAware(); } catch { }
 

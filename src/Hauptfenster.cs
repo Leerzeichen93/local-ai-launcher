@@ -61,6 +61,7 @@ namespace ModellStarter
             speicher.HerstellerSetzen(k.Grafikkarte);
             Design.Einrichten(k.ProgrammOrdner);
 
+            LinuxAnzeige.Begleiten(this);
             Text = "Modell-Starter";
             Font = Design.Schrift(14);
             BackColor = Design.Hintergrund;
@@ -1352,7 +1353,7 @@ namespace ModellStarter
                     farbe = Design.Warnung; wort = "Lädt"; detail = "Port " + server.Port; break;
                 case ServerStatus.Bereit:
                     farbe = Design.Ok; wort = "Bereit";
-                    detail = "Port " + server.Port + " · geladen in " + (int)(server.BereitZeit - server.Startzeit).TotalSeconds + " s";
+                    detail = "Port " + server.Port + LadezeitText();
                     break;
                 case ServerStatus.WirdBeendet:
                     farbe = Design.Warnung; wort = "Wird beendet"; break;
@@ -1381,7 +1382,14 @@ namespace ModellStarter
             if (server.Status == ServerStatus.Laedt)
                 heroDetail.Text = "Port " + server.Port + " · " + (int)(DateTime.Now - server.Startzeit).TotalSeconds + " s" + SpeicherText();
             else if (server.Status == ServerStatus.Bereit)
-                heroDetail.Text = "Port " + server.Port + " · geladen in " + (int)(server.BereitZeit - server.Startzeit).TotalSeconds + " s" + SpeicherText();
+                heroDetail.Text = "Port " + server.Port + LadezeitText() + SpeicherText();
+        }
+
+        // Bei einem übernommenen Server ist die Ladezeit nicht bekannt (er lief schon vor diesem Starter)
+        string LadezeitText()
+        {
+            if (server.Uebernommen) return " · läuft seit " + server.Startzeit.ToString("HH:mm") + " Uhr";
+            return " · geladen in " + (int)(server.BereitZeit - server.Startzeit).TotalSeconds + " s";
         }
 
         string SpeicherText()

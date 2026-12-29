@@ -37,6 +37,7 @@ namespace ModellStarter
         public int Port { get; private set; }
         public DateTime Startzeit { get; private set; }
         public DateTime BereitZeit { get; private set; }
+        public bool Uebernommen { get { return uebernommen; } }   // lief schon vor diesem Starter
         public string LogDateiPfad { get; private set; }
         public int ProzessId { get; private set; }
 

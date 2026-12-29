@@ -150,8 +150,54 @@ namespace ModellStarter
         }
     }
 
+    // Merkt sich die berechneten Größen einer Beschriftung. Mono fragt beim Anordnen einer Seite dutzende Male
+    // nach und misst den Text sonst jedes Mal neu; lange Seiten blieben dadurch sekundenlang leer.
+    class TextMasse
+    {
+        readonly Dictionary<Size, Size> bekannt = new Dictionary<Size, Size>();
+        string text; Font schrift; Size grenze; Padding rand;
+
+        public bool Bekannt(Label l, Size vorschlag, out Size groesse)
+        {
+            if (l.Text != text || l.Font != schrift || l.MaximumSize != grenze || l.Padding != rand)
+            {
+                text = l.Text; schrift = l.Font; grenze = l.MaximumSize; rand = l.Padding;
+                bekannt.Clear();
+            }
+            return bekannt.TryGetValue(vorschlag, out groesse);
+        }
+
+        public void Merken(Size vorschlag, Size groesse)
+        {
+            if (bekannt.Count > 50) bekannt.Clear();
+            bekannt[vorschlag] = groesse;
+        }
+    }
+
+    // Lange Beschriftung ohne Links (nur Linux, siehe Design.Text)
+    class LangerText : Label
+    {
+        readonly TextMasse masse = new TextMasse();
+        public override Size GetPreferredSize(Size vorschlag)
+        {
+            Size s;
+            if (!Plattform.IstLinux) return base.GetPreferredSize(vorschlag);
+            if (!masse.Bekannt(this, vorschlag, out s)) masse.Merken(vorschlag, s = base.GetPreferredSize(vorschlag));
+            return s;
+        }
+    }
+
     class VerweisText : LinkLabel
     {
+        readonly TextMasse masse = new TextMasse();
+        public override Size GetPreferredSize(Size vorschlag)
+        {
+            Size s;
+            if (!Plattform.IstLinux) return base.GetPreferredSize(vorschlag);
+            if (!masse.Bekannt(this, vorschlag, out s)) masse.Merken(vorschlag, s = base.GetPreferredSize(vorschlag));
+            return s;
+        }
+
         public VerweisText()
         {
             ContextMenuStrip = Kopiermenue.Beschriftung;
@@ -167,6 +213,13 @@ namespace ModellStarter
         {
             base.OnTextChanged(e);
             LinksSetzen();
+        }
+
+        protected override void SetBoundsCore(int x, int y, int width, int height, BoundsSpecified specified)
+        {
+            // Mono vermisst den Text auch dann neu, wenn sich gar nichts ändert
+            if (Plattform.IstLinux && IsHandleCreated && x == Left && y == Top && width == Width && height == Height) return;
+            base.SetBoundsCore(x, y, width, height, specified);
         }
 
         protected override void OnForeColorChanged(EventArgs e)
@@ -214,6 +267,7 @@ namespace ModellStarter
 
             using (Form f = new Form())
             {
+                LinuxAnzeige.Begleiten(f);
                 f.Text = titel;
                 f.FormBorderStyle = FormBorderStyle.FixedDialog;
                 f.MinimizeBox = f.MaximizeBox = false;

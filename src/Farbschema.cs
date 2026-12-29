@@ -135,6 +135,7 @@ namespace ModellStarter
         {
             Design.Dunkel = dunkel;
             Anwenden(dunkel ? Dunkel : Hell);
+            LinuxAnzeige.Farben();
         }
 
         // ---------------------------------------------------------------- Umschalten zur Laufzeit

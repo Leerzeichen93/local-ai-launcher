@@ -229,6 +229,7 @@ namespace ModellStarter
             this.automatisch = automatisch;
             konfig = k;
             speicher = m;
+            LinuxAnzeige.Begleiten(this);
             Text = "Systemprüfung";
             Font = Design.Schrift(14);
             BackColor = Design.Flaeche;

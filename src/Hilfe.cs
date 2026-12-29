@@ -265,6 +265,7 @@ namespace ModellStarter
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
             BackColor = Design.Flaeche;
+            LinuxAnzeige.Begleiten(this);
             KeyPreview = true;
 
             TableLayoutPanel t = new TableLayoutPanel();
@@ -462,12 +463,19 @@ namespace ModellStarter
             k.Inhalt.Controls.Add(l);
         }
 
+        int umbruchBreite = -1;
+
         void Umbrechen()
         {
             int breite = Math.Max(Design.S(300), ClientSize.Width - Design.S(80));
             breite = Math.Min(breite, Design.S(980));
+            if (breite == umbruchBreite) return;
+            umbruchBreite = breite;
+            // auch die Karten anhalten, sonst ordnet jede Karte sich nach jedem einzelnen Absatz neu an
             spalte.SuspendLayout();
+            foreach (Control k in spalte.Controls) if (k is Karte) ((Karte)k).Inhalt.SuspendLayout();
             foreach (Label l in absaetze) l.MaximumSize = new Size(breite, 0);
+            foreach (Control k in spalte.Controls) if (k is Karte) ((Karte)k).Inhalt.ResumeLayout();
             spalte.ResumeLayout();
         }
     }

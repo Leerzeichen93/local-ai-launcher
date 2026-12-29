@@ -33,6 +33,7 @@ namespace ModellStarter
         public OrdnerFenster(Konfiguration k, string hinweis)
         {
             konfig = k;
+            LinuxAnzeige.Begleiten(this);
             Text = "Ordner und Programme";
             Font = Design.Schrift(14);
             BackColor = Design.Flaeche;
