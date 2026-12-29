@@ -92,7 +92,8 @@ denselben Ordner. Danach im Starter "Liste neu laden".
 6. Was unter Linux anders ist
 -----------------------------
 - Claude Code öffnet sich in einem eigenen Terminalfenster statt im
-  Reiter "Terminal". Frühere Sitzungen führst du im Reiter "Claude Code"
+  Reiter "Terminal". Ein Doppelklick auf ein Projekt in diesem Reiter
+  öffnet es. Frühere Sitzungen führst du im Reiter "Claude Code"
   weiter.
 - Installationen und Updates (pygame, Claude Code, Unsloth Studio,
   Strata) laufen sichtbar in einem Terminalfenster.

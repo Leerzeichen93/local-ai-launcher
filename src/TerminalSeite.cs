@@ -172,7 +172,8 @@ namespace ModellStarter
             wirt.Resize += delegate { Anordnen(); };
             wirt.Click += delegate { Fokus(); };
             leer = Design.Text(Plattform.IstLinux
-                ? "Unter Linux laufen Claude Code und Vibe in einem eigenen Terminalfenster. Frühere Sitzungen führst du im Reiter „Claude Code“ weiter."
+                ? "Doppelklick auf ein Projekt oben öffnet es in einem eigenen Terminalfenster, mit der letzten Unterhaltung, wenn es schon eine gibt. "
+                + "Ältere Sitzungen führst du im Reiter „Claude Code“ weiter."
                 : "Hier läuft Claude Code oder Vibe, wenn im Reiter „Claude Code“ der Schalter „Im Starter anzeigen“ an ist. "
                 + "Starte dort eine neue Sitzung oder führe eine frühere weiter. Mehrere Sitzungen gleichzeitig gehen auch, oben kannst du umschalten.", 14, Design.Weiss, false);
             leer.AutoSize = false;
@@ -453,6 +454,29 @@ namespace ModellStarter
             if (LetzteSitzung != null) LetzteSitzung();
         }
 
+        // Linux: Klick wählt das Projekt, Doppelklick öffnet es im Terminalfenster. Der Doppelklick wird hier selbst
+        // erkannt, weil WinForms-Knöpfe keinen melden. Die Zeit zählt ab dem Ende des ersten Klicks, denn der
+        // Projektwechsel dazwischen kann dauern.
+        string klickProjekt;
+        DateTime klickZeit;
+
+        void ProjektGeklickt(string pfad)
+        {
+            bool doppelt = klickProjekt != null && PfadGleich(klickProjekt, pfad)
+                && (DateTime.UtcNow - klickZeit).TotalMilliseconds <= SystemInformation.DoubleClickTime;
+            klickProjekt = null;
+            if (!PfadGleich(pfad, AktuellesProjekt) && ProjektWaehlen != null) ProjektWaehlen(pfad);
+            if (!doppelt)
+            {
+                klickProjekt = pfad;
+                klickZeit = DateTime.UtcNow;
+                return;
+            }
+            fruehereFuer = null;   // seit dem letzten Öffnen kann eine Unterhaltung dazugekommen sein
+            Action oeffnen = FruehereImProjekt() ? LetzteSitzung : NeueSitzung;
+            if (oeffnen != null) oeffnen();
+        }
+
         public void ProjektGewechselt()
         {
             List<TerminalSitzung> hier = ImProjekt();
@@ -475,16 +499,23 @@ namespace ModellStarter
             Anordnen();
         }
 
+        // gezeigte Projekte (Linux): solange es dieselben sind, bleiben die Knöpfe an ihrem Platz stehen,
+        // sonst träfe der zweite Klick eines Doppelklicks ein anderes Projekt
+        List<string> gezeigt = new List<string>();
+        readonly List<Knopf> projektKnoepfe = new List<Knopf>();
+
+        bool ProjekteUnveraendert(List<string> reihe, string pr)
+        {
+            if (!Plattform.IstLinux || projektKnoepfe.Count == 0 || reihe.Count != gezeigt.Count) return false;
+            foreach (string x in reihe)
+                if (!gezeigt.Exists(delegate(string g) { return PfadGleich(g, x); })) return false;
+            // ein Projekt aus „Weitere …“ rückt nach vorn
+            return pr.Length == 0 || gezeigt.FindIndex(delegate(string g) { return PfadGleich(g, pr); }) < projektKnoepfe.Count;
+        }
+
         public void ProjekteZeigen()
         {
             if (projektLeiste == null) return;
-            projektLeiste.SuspendLayout();
-            foreach (Control c in projektLeiste.Controls) c.Dispose();
-            projektLeiste.Controls.Clear();
-            Label l = Design.Text("Projekt", 14, Design.Gedaempft, false);
-            l.Margin = new Padding(0, S(12), S(10), 0);
-            projektLeiste.Controls.Add(l);
-
             string pr = AktuellesProjekt;
             if (ordnerOeffnen != null)
             {
@@ -496,6 +527,25 @@ namespace ModellStarter
             if (pr.Length > 0) reihe.Add(pr);
             foreach (string x in alle) if (!PfadGleich(x, pr)) reihe.Add(x);
 
+            if (ProjekteUnveraendert(reihe, pr))
+            {
+                for (int i = 0; i < projektKnoepfe.Count; i++)
+                {
+                    KnopfArt art = PfadGleich(gezeigt[i], pr) ? KnopfArt.Primaer : KnopfArt.Sekundaer;
+                    if (projektKnoepfe[i].Art != art) { projektKnoepfe[i].Art = art; projektKnoepfe[i].Invalidate(); }
+                }
+                return;
+            }
+            gezeigt = reihe;
+            projektKnoepfe.Clear();
+
+            projektLeiste.SuspendLayout();
+            foreach (Control c in projektLeiste.Controls) c.Dispose();
+            projektLeiste.Controls.Clear();
+            Label l = Design.Text("Projekt", 14, Design.Gedaempft, false);
+            l.Margin = new Padding(0, S(12), S(10), 0);
+            projektLeiste.Controls.Add(l);
+
             const int sichtbar = 7;   // danach „Weitere …“
             for (int i = 0; i < reihe.Count && i < sichtbar; i++)
             {
@@ -503,9 +553,12 @@ namespace ModellStarter
                 int n = LaufendIn(pfad);
                 Knopf k = new Knopf(ClaudeSitzungen.Kurz(Name(pfad), 24) + (n > 0 ? "  · " + n : ""), i == 0 && pr.Length > 0 ? KnopfArt.Primaer : KnopfArt.Sekundaer);
                 k.Margin = new Padding(0, 0, S(8), S(4));
-                new ToolTip().SetToolTip(k, pfad + (n > 0 ? "\n" + n + (n == 1 ? " laufende Sitzung" : " laufende Sitzungen") : ""));
-                k.Click += delegate { if (ProjektWaehlen != null && !PfadGleich(pfad, AktuellesProjekt)) { ProjektWaehlen(pfad); InsProjekt(); } };
+                new ToolTip().SetToolTip(k, pfad + (n > 0 ? "\n" + n + (n == 1 ? " laufende Sitzung" : " laufende Sitzungen") : "")
+                    + (Plattform.IstLinux ? "\nDoppelklick öffnet das Projekt im Terminal" : ""));
+                if (Plattform.IstLinux) k.Click += delegate { ProjektGeklickt(pfad); };
+                else k.Click += delegate { if (ProjektWaehlen != null && !PfadGleich(pfad, AktuellesProjekt)) { ProjektWaehlen(pfad); InsProjekt(); } };
                 projektLeiste.Controls.Add(k);
+                projektKnoepfe.Add(k);
             }
             if (reihe.Count > sichtbar)
             {

@@ -1,5 +1,14 @@
-Modell-Starter (Version 1.16)
+Modell-Starter (Version 1.17)
 ========================================
+
+Neu in 1.17: Projekt per Doppelklick öffnen (Linux)
+
+- Linux: Ein Doppelklick auf ein Projekt oben im Reiter "Terminal"
+  öffnet es in einem eigenen Terminalfenster. Gibt es dort schon eine
+  Unterhaltung, geht die letzte weiter, sonst beginnt eine neue.
+- Ein einfacher Klick wählt das Projekt nur aus. Die Knöpfe bleiben dabei
+  an ihrem Platz. Bisher rückte das gewählte Projekt nach vorn, und der
+  zweite Klick traf ein anderes.
 
 Neu in 1.16: Websuche geht weiter, wenn DuckDuckGo ablehnt
 
@@ -553,7 +562,8 @@ Reiter "Terminal": Claude Code im Starter
   Sitzung heraus, "Sitzung beenden" beendet sie.
 - Klappt das Einbetten auf einem Rechner nicht, öffnet sich Claude Code
   wie bisher in einem eigenen Fenster (Hinweis im Reiter "Log").
-- Linux: Claude Code bleibt im eigenen Terminalfenster.
+- Linux: Claude Code bleibt im eigenen Terminalfenster. Doppelklick auf
+  ein Projekt oben im Reiter öffnet es dort.
 
 Neu in 1.5: Strata als zweite Engine, Nachschlagewerk, PDF in Markdown
 

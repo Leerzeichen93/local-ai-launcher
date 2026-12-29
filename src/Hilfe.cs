@@ -324,7 +324,7 @@ namespace ModellStarter
                 Absatz(k, "3.  Beim ersten Start lädt die Systemprüfung llama.cpp für Linux (NVIDIA: CUDA, andere Grafikkarten: Vulkan, sonst CPU) und bietet Claude Code an. Beides geht später über „Aktualisieren …“.");
                 Absatz(k, "4.  Modelle als .gguf-Dateien (z. B. von huggingface.co) in den Ordner modelle legen. Unterordner sind erlaubt, Dateien nicht umbenennen.");
                 Absatz(k, "5.  NVIDIA: den Herstellertreiber verwenden (Ubuntu: „Software & Aktualisierungen“ > „Zusätzliche Treiber“). CUDA braucht ihn ab Version 525.");
-                Absatz(k, "6.  Claude Code läuft unter Linux in einem eigenen Terminalfenster statt im Reiter „Terminal“.");
+                Absatz(k, "6.  Claude Code läuft unter Linux in einem eigenen Terminalfenster statt im Reiter „Terminal“. Ein Doppelklick auf ein Projekt in diesem Reiter öffnet es dort.");
             }
             else
             {
