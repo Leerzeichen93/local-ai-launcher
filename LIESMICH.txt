@@ -1,5 +1,23 @@
-Modell-Starter (Version 1.15)
+Modell-Starter (Version 1.16)
 ========================================
+
+Neu in 1.16: Websuche geht weiter, wenn DuckDuckGo ablehnt
+
+- Neuer Schalter "Ausweichen" (Reiter "Werkzeuge", Karte "Websuche im
+  Internet"), von Haus aus an: Klappt der gewählte Anbieter nicht, sucht
+  der Starter über SearXNG oder Brave (falls eingetragen), sonst über
+  Tavily. Unter den Treffern steht, wer gesucht hat und warum.
+- Tavily geht ohne Konto, aber nur mit begrenzter Menge. Die Suchbegriffe
+  gehen dabei an diesen Dienst. Wer das nicht will, stellt "Ausweichen"
+  auf "Aus". Tavily lässt sich auch als fester Anbieter wählen.
+- Lehnt ein Anbieter ab, fragt ihn der Starter erst nach einer Pause
+  wieder.
+- Linux: "SearXNG einrichten" braucht kein Docker mehr. SearXNG liegt im
+  Ordner searxng neben dem Starter, ist nur von diesem Rechner aus
+  erreichbar und startet bei der ersten Suche von selbst.
+- Eine Suche dauert jetzt höchstens 45 Sekunden (vorher 25), damit Zeit
+  zum Ausweichen bleibt.
+- Nach dem Update Claude Code einmal beenden und neu starten.
 
 Neu in 1.15: Websuche bleibt nicht mehr hängen
 

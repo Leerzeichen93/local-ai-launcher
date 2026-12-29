@@ -39,6 +39,7 @@ werkzeuge/*
 !werkzeuge/claude-code-installieren.sh
 !werkzeuge/vibe-installieren.cmd
 !werkzeuge/vibe-installieren.sh
+!werkzeuge/searxng-einrichten.sh
 !werkzeuge/menue-eintrag.sh
 !werkzeuge/claude-lokal
 

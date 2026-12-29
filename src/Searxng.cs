@@ -8,6 +8,9 @@
 //      startet mit Docker automatisch wieder (--restart unless-stopped).
 //   5. Warten, bis http://127.0.0.1:<Port>/search?format=json antwortet.
 
+// Unter Linux ohne Docker (werkzeuge/searxng-einrichten.sh): Quellcode und Python-Umgebung im Ordner searxng,
+// searxng/start.sh startet die Suche im Hintergrund. websuche.exe ruft das bei Bedarf selbst auf.
+
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -98,7 +101,9 @@ namespace ModellStarter
                 + "use_default_settings: true\n"
                 + "general:\n  instance_name: \"Modell-Starter Suche\"\n"
                 + "server:\n  secret_key: \"" + geheim + "\"\n  limiter: false\n  image_proxy: false\n"
-                + "search:\n  safe_search: 0\n  default_lang: \"de\"\n  formats:\n    - html\n    - json\n";
+                + "search:\n  safe_search: 0\n  default_lang: \"de\"\n  formats:\n    - html\n    - json\n"
+                // DuckDuckGo lehnt automatische Anfragen ab, dann auch nicht auf diesem Weg fragen
+                + "engines:\n  - name: duckduckgo\n    disabled: true\n";
             File.WriteAllText(datei, text, new UTF8Encoding(false));
         }
 
@@ -124,11 +129,58 @@ namespace ModellStarter
             catch (Exception ex) { fehler = ex.Message; return false; }
         }
 
+        // Startskript der eigenen Instanz ohne Docker, wenn die Adresse dazu passt; sonst ""
+        public static string StartSkript(string programmOrdner, string adresse)
+        {
+            if (!Plattform.IstLinux) return "";
+            string f = Path.Combine(Path.Combine(programmOrdner, "searxng"), "start.sh");
+            int port = LinuxPort(f);
+            string a = (adresse ?? "").Trim().TrimEnd('/');
+            return port > 0 && (a.EndsWith("127.0.0.1:" + port) || a.EndsWith("localhost:" + port)) ? f : "";
+        }
+
+        static int LinuxPort(string startSkript)
+        {
+            try
+            {
+                Match m = Regex.Match(File.ReadAllText(startSkript), @"GRANIAN_PORT=(\d+)");
+                return m.Success ? int.Parse(m.Groups[1].Value) : 0;
+            }
+            catch { return 0; }
+        }
+
+        static string EinrichtenLinux(string programmOrdner, Action<string> status)
+        {
+            string aus;
+            status("Prüft Python …");
+            if (Netz.Ausgabe("python3", "-c \"import venv, ensurepip\"", 20000, out aus) != 0)
+            {
+                status("Installiert das Paket python3-venv (Terminalfenster, bitte dort das Passwort eingeben) …");
+                int c = Plattform.ImTerminal("Python für SearXNG vorbereiten", "sudo apt-get update; sudo apt-get install -y python3-venv", null, true, 15 * 60 * 1000);
+                if (c != 0 || Netz.Ausgabe("python3", "-c \"import venv, ensurepip\"", 20000, out aus) != 0)
+                    throw new Exception("Das Paket python3-venv fehlt noch. Bitte im Terminal „sudo apt install python3-venv“ ausführen und noch einmal drücken.");
+            }
+            string ordner = Path.Combine(programmOrdner, "searxng");
+            string start = Path.Combine(ordner, "start.sh");
+            EinstellungenSchreiben(ordner);
+            int port = LinuxPort(start);
+            if (port == 0) port = FreierPort();
+            status("Lädt und installiert SearXNG (etwa 200 MB, das kann ein paar Minuten dauern) …");
+            string skript = Path.Combine(Path.Combine(programmOrdner, "werkzeuge"), "searxng-einrichten.sh");
+            if (Netz.Ausgabe("/bin/bash", "\"" + skript + "\" \"" + ordner + "\" " + port, 20 * 60 * 1000, out aus) != 0)
+                throw new Exception(Netz.LetzteZeilen(aus, 3));
+            status("Startet SearXNG auf Port " + port + " …");
+            if (Netz.Ausgabe("/bin/bash", "\"" + start + "\"", 15000, out aus) != 0)
+                throw new Exception("SearXNG ließ sich nicht starten: " + Netz.LetzteZeilen(aus, 3));
+            return Warten("http://127.0.0.1:" + port, status);
+        }
+
         // Ergebnis: Adresse (z. B. http://127.0.0.1:8888) oder Ausnahme mit verständlicher Meldung.
         // ohneDocker wird true, wenn Docker fehlt (dann bietet die Oberfläche die Installation an).
         public static string Einrichten(string programmOrdner, Action<string> status, out bool ohneDocker)
         {
             ohneDocker = false;
+            if (Plattform.IstLinux) return EinrichtenLinux(programmOrdner, status);
             string docker = DockerFinden();
             if (docker == null) { ohneDocker = true; return null; }
 
@@ -166,7 +218,11 @@ namespace ModellStarter
             if (Netz.Ausgabe(docker, arg, 120000, out aus) != 0)
                 throw new Exception("SearXNG ließ sich nicht starten: " + Netz.LetzteZeilen(aus, 3));
 
-            string adresse = "http://127.0.0.1:" + port;
+            return Warten("http://127.0.0.1:" + port, status);
+        }
+
+        static string Warten(string adresse, Action<string> status)
+        {
             DateTime ende = DateTime.Now.AddSeconds(90);
             string fehler = null;
             while (DateTime.Now < ende)

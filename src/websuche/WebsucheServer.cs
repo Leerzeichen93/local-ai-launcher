@@ -1,7 +1,7 @@
 // WebsucheServer.cs
 // websuche.exe: kleiner MCP-Server (Model Context Protocol, stdio, JSON-RPC 2.0) für Claude Code.
 // Der Modell-Starter trägt ihn beim Start von Claude Code ein (--mcp-config). Werkzeuge:
-//   web_search    Suche im Internet (Anbieter aus WEBSUCHE_ANBIETER: duckduckgo, brave, searxng)
+//   web_search    Suche im Internet (Anbieter aus WEBSUCHE_ANBIETER: duckduckgo, brave, searxng, tavily)
 //   read_webpage  Webseite als Text lesen
 // Jeder Aufruf läuft in einem eigenen Thread und endet spätestens nach FRIST Sekunden mit einer Antwort.
 // So blockiert eine hängende Seite weder den Abbruch (Esc in Claude Code) noch die nächste Suche.
@@ -20,7 +20,7 @@ namespace ModellStarter
 {
     static class WebsucheServer
     {
-        const int FRIST = 25;   // Sekunden je Aufruf, alles zusammen (Verbinden, Warten, Laden)
+        const int FRIST = 45;   // Sekunden je Aufruf, alles zusammen (Verbinden, Warten, Laden)
         static readonly object schreibSperre = new object();
         static TextWriter aus;
 
@@ -213,9 +213,11 @@ namespace ModellStarter
 
         static string Suche(string frage, int anzahl)
         {
+            string hinweis;
             List<SuchTreffer> l = Websuche.Suchen(Umg("WEBSUCHE_ANBIETER", "duckduckgo"), Umg("WEBSUCHE_SCHLUESSEL", ""),
-                Umg("WEBSUCHE_ADRESSE", ""), frage, anzahl);
-            return Websuche.AlsText(l, frage);
+                Umg("WEBSUCHE_ADRESSE", ""), Umg("WEBSUCHE_SEARXNG_START", ""), Umg("WEBSUCHE_AUSWEICHEN", "nein") == "ja", frage, anzahl, out hinweis);
+            string text = Websuche.AlsText(l, frage);
+            return hinweis.Length > 0 ? text + "\n\n(" + hinweis + ")" : text;
         }
 
         static Dictionary<string, object> SucheWerkzeug()

@@ -6,7 +6,7 @@ Oberfläche für Windows und Linux (Ubuntu) zum Starten lokaler Sprachmodelle mi
 
 Erstellt mit Unterstützung von **Claude Opus 5.5** (Anthropic).
 
-Aktueller Stand: **Version 1.15** (Änderungen siehe [LIESMICH.txt](LIESMICH.txt)).
+Aktueller Stand: **Version 1.16** (Änderungen siehe [LIESMICH.txt](LIESMICH.txt)).
 
 ## Funktionen
 
@@ -14,7 +14,7 @@ Aktueller Stand: **Version 1.15** (Änderungen siehe [LIESMICH.txt](LIESMICH.txt
 - **Chat**: eigener Chat mit dem lokalen Modell, klappbare Gedanken, Token/s, Kontextanzeige.
 - **Claude Code**: Start gegen den lokalen Server, frühere Sitzungen weiterführen, eingebettetes Terminal.
 - **Mistral Vibe**: wählbare Alternative zu Claude Code mit denselben Freigaben und Projekten, Installation per Knopf.
-- **Werkzeuge**: festlegen, welche Werkzeuge die KI nutzen darf (aus / fragt / erlaubt), Websuche über SearXNG.
+- **Werkzeuge**: festlegen, welche Werkzeuge die KI nutzen darf (aus / fragt / erlaubt), Websuche über DuckDuckGo, SearXNG, Brave oder Tavily.
 - **Gedächtnis und Nachschlagewerk**: eigene PDFs (Normen, Fachliteratur) als durchsuchbare Bibliothek (SQLite-Volltextsuche, PDF→Markdown, Texterkennung mit Tesseract), als MCP-Dienst für Claude Code.
 - **Benchmark**: Aufgabenpakete über mehrere Modelle und Durchläufe, Ergebnisse als CSV.
 - **Heimnetz**: Modellserver auf Wunsch für andere Rechner im eigenen Netz freigeben (mit Zugangsschlüssel, standardmäßig aus) und dort mit `claude-lokal` nutzen, siehe [HEIMNETZ.txt](HEIMNETZ.txt).

@@ -56,7 +56,8 @@ namespace ModellStarter
         public string ExtraErlaubt = "", ExtraGesperrt = "";   // Programmnamen, durch Komma getrennt
         public readonly Dictionary<string, string> Gefunden = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);   // g_… -> Pfad
         public bool Gesucht;   // Programmsuche lief schon einmal
-        public string WebAnbieter = "duckduckgo", WebSchluessel = "", WebAdresse = "";   // Websuche im Internet (websuche.exe)
+        public string WebAnbieter = "duckduckgo", WebSchluessel = "", WebAdresse = "";
+        public bool WebAusweichen = true;   // klappt der Anbieter nicht: die übrigen fragen, zuletzt Tavily ohne Konto
         Konfiguration konfig;
 
         public Freigaben(string pfad) { this.pfad = pfad; }
@@ -78,7 +79,8 @@ namespace ModellStarter
             f.konfig = k;
             string st0;
             f.Stufen["internet"] = w.TryGetValue("internet", out st0) && (st0 == "aus" || st0 == "fragt" || st0 == "erlaubt") ? st0 : "fragt";
-            if (w.TryGetValue("websuche_anbieter", out m) && (m == "duckduckgo" || m == "brave" || m == "searxng")) f.WebAnbieter = m;
+            if (w.TryGetValue("websuche_anbieter", out m) && (m == "duckduckgo" || m == "brave" || m == "searxng" || m == "tavily")) f.WebAnbieter = m;
+            f.WebAusweichen = !(w.TryGetValue("websuche_ausweichen", out m) && m == "nein");
             if (w.TryGetValue("websuche_schluessel", out m)) f.WebSchluessel = m;
             if (w.TryGetValue("websuche_adresse", out m)) f.WebAdresse = m;
             f.Stufen["bibliothek"] = w.TryGetValue("bibliothek", out st0) && (st0 == "aus" || st0 == "fragt" || st0 == "erlaubt") ? st0 : "erlaubt";
@@ -116,6 +118,7 @@ namespace ModellStarter
             w["websuche_anbieter"] = WebAnbieter;
             w["websuche_schluessel"] = WebSchluessel;
             w["websuche_adresse"] = WebAdresse;
+            w["websuche_ausweichen"] = WebAusweichen ? "ja" : "nein";
             w["bibliothek_ordner"] = BibliothekOrdner;
             w["bibliothek_ausschliessen"] = string.Join("|", BibliothekAusschliessen.ToArray());
             w["bibliothek_texterkennung"] = BibliothekOcr ? "automatisch" : "aus";
@@ -245,8 +248,13 @@ namespace ModellStarter
             {
                 Dictionary<string, object> umg = new Dictionary<string, object>();
                 umg["WEBSUCHE_ANBIETER"] = WebAnbieter;
-                if (WebAnbieter == "brave") umg["WEBSUCHE_SCHLUESSEL"] = WebSchluessel;
-                if (WebAnbieter == "searxng") umg["WEBSUCHE_ADRESSE"] = WebAdresse;
+                umg["WEBSUCHE_AUSWEICHEN"] = WebAusweichen ? "ja" : "nein";
+                if (WebAnbieter == "brave" || (WebAusweichen && WebSchluessel.Length > 0)) umg["WEBSUCHE_SCHLUESSEL"] = WebSchluessel;
+                if (WebAnbieter == "searxng" || (WebAusweichen && WebAdresse.Length > 0))
+                {
+                    umg["WEBSUCHE_ADRESSE"] = WebAdresse;
+                    umg["WEBSUCHE_SEARXNG_START"] = Searxng.StartSkript(konfig.ProgrammOrdner, WebAdresse);
+                }
                 liste["websuche"] = Server(WebsucheExe, umg);
             }
             if (BibAktiv)
@@ -356,6 +364,7 @@ namespace ModellStarter
         Knopf suchKnopf, ordnerKnopf;
         TableLayoutPanel spalte;
         ComboBox anbieter;
+        ComboBox ausweichen;
         Konfiguration konfig;
         TextBox webSchluessel, webAdresse, testFrage;
         Label webErgebnis;
@@ -438,7 +447,7 @@ namespace ModellStarter
             // Websuche im Internet
             Karte web = NeueKarte(spalte, "Websuche im Internet",
                 "Damit Claude Code mit dem lokalen Modell im Internet suchen und Webseiten lesen kann. Der Starter bringt dafür einen kleinen Suchdienst mit (websuche.exe), "
-                + "nichts muss installiert werden. DuckDuckGo geht ohne Konto. Brave Search braucht einen API-Schlüssel, SearXNG die Adresse einer Instanz mit JSON-Ausgabe (fragt Google, Bing usw.).");
+                + "nichts muss installiert werden. DuckDuckGo geht ohne Konto, lehnt automatische Anfragen aber manchmal ab. Dann hilft „Ausweichen“ oder eine eigene SearXNG-Suche. Brave Search braucht einen API-Schlüssel, SearXNG die Adresse einer Instanz mit JSON-Ausgabe (fragt Google, Bing usw.).");
             TableLayoutPanel wz = Zeile(web, "Websuche (Internet)", "Werkzeuge web_search und read_webpage. Fragt = Claude Code fragt vor jeder Suche.");
             ComboBox wStufe = Wahl.Liste(new Wahl("aus", "Aus"), new Wahl("fragt", "Fragt"), new Wahl("erlaubt", "Erlaubt"));
             wStufe.Width = S(170);
@@ -451,12 +460,21 @@ namespace ModellStarter
             TableLayoutPanel az = Zeile(web, "Anbieter", "Wer die Suche ausführt.");
             anbieter = Wahl.Liste(new Wahl("duckduckgo", Websuche.AnbieterText("duckduckgo")),
                                   new Wahl("brave", Websuche.AnbieterText("brave")),
-                                  new Wahl("searxng", Websuche.AnbieterText("searxng")));
+                                  new Wahl("searxng", Websuche.AnbieterText("searxng")),
+                                  new Wahl("tavily", Websuche.AnbieterText("tavily")));
             anbieter.Width = S(300);
             Wahl.Setzen(anbieter, freigaben.WebAnbieter);
             anbieter.SelectedIndexChanged += delegate { Uebernehmen(); };
             az.Controls.Add(anbieter, 1, 0);
             az.SetRowSpan(anbieter, 2);
+
+            TableLayoutPanel auz = Zeile(web, "Ausweichen", "Klappt der Anbieter nicht, sucht der Starter über SearXNG oder Brave (falls eingetragen), sonst über Tavily. Die Suchbegriffe gehen dann an diesen Dienst.");
+            ausweichen = Wahl.Liste(new Wahl("ja", "An"), new Wahl("nein", "Aus"));
+            ausweichen.Width = S(170);
+            Wahl.Setzen(ausweichen, freigaben.WebAusweichen ? "ja" : "nein");
+            ausweichen.SelectedIndexChanged += delegate { Uebernehmen(); };
+            auz.Controls.Add(ausweichen, 1, 0);
+            auz.SetRowSpan(ausweichen, 2);
 
             TableLayoutPanel sz = Zeile(web, "API-Schlüssel", "Nur für Brave Search. Schlüssel im Brave-Konto unter api-dashboard.search.brave.com.");
             webSchluessel = new TextBox();
@@ -494,7 +512,7 @@ namespace ModellStarter
             searxKnopf = new Knopf("SearXNG einrichten", KnopfArt.Primaer);
             searxKnopf.Margin = new Padding(S(8), S(4), 0, 0);
             searxKnopf.Click += delegate { SearxngEinrichten(); };
-            new ToolTip().SetToolTip(searxKnopf, "Eigene SearXNG-Suchmaschine auf diesem Rechner einrichten (über Docker), Adresse eintragen und testen");
+            new ToolTip().SetToolTip(searxKnopf, "Eigene SearXNG-Suchmaschine auf diesem Rechner einrichten" + (Plattform.IstLinux ? "" : " (über Docker)") + ", Adresse eintragen und testen");
             braveKnopf = braveLink;
             tr.Controls.Add(testFrage);
             tr.Controls.Add(testKnopf);
@@ -573,6 +591,7 @@ namespace ModellStarter
         void SearxngEinrichten()
         {
             if (searxLaeuft) return;
+            if (Plattform.IstLinux) { SearxngLinux(); return; }
             if (Searxng.DockerFinden() == null) { DockerFehlt(); return; }
             if (Hinweisfenster.Show(FindForm(), "Der Starter richtet jetzt eine eigene SearXNG-Suchmaschine auf diesem Rechner ein:\n\n"
                 + "•  Docker wird gestartet, falls es nicht läuft\n"
@@ -580,6 +599,23 @@ namespace ModellStarter
                 + "•  nur von diesem Rechner aus erreichbar, startet mit Docker automatisch wieder\n"
                 + "•  danach wird die Adresse eingetragen und die Suche getestet\n\nJetzt einrichten?",
                 "SearXNG einrichten", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            SearxngAusfuehren();
+        }
+
+        // Linux: ohne Docker, in einer eigenen Python-Umgebung neben dem Starter
+        void SearxngLinux()
+        {
+            if (Hinweisfenster.Show(FindForm(), "Der Starter richtet jetzt eine eigene SearXNG-Suchmaschine auf diesem Rechner ein:\n\n"
+                + "•  Docker wird nicht gebraucht\n"
+                + "•  SearXNG kommt in den Ordner searxng neben dem Starter (etwa 200 MB)\n"
+                + "•  nur von diesem Rechner aus erreichbar, startet bei der ersten Suche von selbst\n"
+                + "•  fehlt das Paket python3-venv, fragt ein Terminalfenster nach deinem Passwort\n\nJetzt einrichten?",
+                "SearXNG einrichten", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            SearxngAusfuehren();
+        }
+
+        void SearxngAusfuehren()
+        {
             searxLaeuft = true;
             searxKnopf.Enabled = false;
             webErgebnis.ForeColor = Design.Gedaempft;
@@ -628,12 +664,6 @@ namespace ModellStarter
         // Docker fehlt: Installation über winget anbieten, sonst Downloadseite
         void DockerFehlt()
         {
-            if (Plattform.IstLinux)
-            {
-                Hinweisfenster.Show(FindForm(), "Für SearXNG wird Docker gebraucht. Bitte Docker über die Softwareverwaltung installieren und dann noch einmal „SearXNG einrichten“ drücken.",
-                    "SearXNG einrichten", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
             DialogResult a = Hinweisfenster.Show(FindForm(), "Für SearXNG wird Docker Desktop gebraucht (kostenlos für private Nutzung). Es ist noch nicht installiert.\n\n"
                 + "„Ja“: Der Starter installiert Docker Desktop jetzt in einem eigenen Fenster (über winget, Windows fragt nach Administratorrechten).\n"
                 + "„Nein“: Die Downloadseite öffnet sich im Browser.\n\n"
@@ -677,6 +707,8 @@ namespace ModellStarter
             string frage = testFrage.Text.Trim();
             if (frage.Length == 0) return;
             string a = freigaben.WebAnbieter, k = freigaben.WebSchluessel, adr = freigaben.WebAdresse;
+            bool aus2 = freigaben.WebAusweichen;
+            string start = Searxng.StartSkript(konfig.ProgrammOrdner, adr);
             testKnopf.Enabled = false;
             webErgebnis.ForeColor = Design.Gedaempft;
             webErgebnis.Text = "Sucht mit " + Websuche.AnbieterText(a) + " …";
@@ -686,10 +718,12 @@ namespace ModellStarter
                 string text; bool ok;
                 try
                 {
-                    List<SuchTreffer> l = Websuche.Suchen(a, k, adr, frage, 3);
+                    string hinweis;
+                    List<SuchTreffer> l = Websuche.Suchen(a, k, adr, start, aus2, frage, 3, out hinweis);
                     ok = l.Count > 0;
                     StringBuilder sb = new StringBuilder(ok ? "Funktioniert. Die ersten Treffer:\n" : "Die Suche lief, fand aber nichts.");
                     foreach (SuchTreffer t in l) sb.Append("\n•  " + t.Titel + "\n    " + t.Adresse);
+                    if (hinweis.Length > 0) sb.Append("\n\n" + hinweis);
                     text = sb.ToString();
                 }
                 catch (Exception ex) { ok = false; text = "Fehler: " + ex.Message; }
@@ -864,6 +898,7 @@ namespace ModellStarter
             freigaben.WebAnbieter = Wahl.Lesen(anbieter);
             freigaben.WebSchluessel = webSchluessel.Text.Trim();
             freigaben.WebAdresse = webAdresse.Text.Trim();
+            freigaben.WebAusweichen = Wahl.Lesen(ausweichen) != "nein";
             // Nachschlagewerk wird im Reiter Gedächtnis eingestellt: aktuellen Stand übernehmen, nicht überschreiben
             try { Freigaben frisch = Freigaben.Laden(konfig); freigaben.Stufen["bibliothek"] = frisch.Stufe("bibliothek"); freigaben.BibliothekOrdner = frisch.BibliothekOrdner;
                 freigaben.BibliothekAusschliessen = frisch.BibliothekAusschliessen; freigaben.BibliothekOcr = frisch.BibliothekOcr; freigaben.BibliothekBeobachten = frisch.BibliothekBeobachten; } catch { }
@@ -880,6 +915,7 @@ namespace ModellStarter
             extraErlaubt.Text = extraGesperrt.Text = "";
             Wahl.Setzen(listen["internet"], "fragt");
             Wahl.Setzen(anbieter, "duckduckgo");
+            Wahl.Setzen(ausweichen, "ja");
             laedt = false;
             Uebernehmen();
         }
@@ -896,9 +932,9 @@ namespace ModellStarter
             programmHinweis.ForeColor = bash ? Design.Warnung : Design.Schlecht;
             string a = Wahl.Lesen(anbieter);
             bool webAn = freigaben.Stufe("internet") != "aus";
-            anbieter.Enabled = testKnopf.Enabled = testFrage.Enabled = webAn;
-            webSchluessel.Enabled = webAn && a == "brave";
-            webAdresse.Enabled = webAn && a == "searxng";
+            anbieter.Enabled = ausweichen.Enabled = testKnopf.Enabled = testFrage.Enabled = webAn;
+            webSchluessel.Enabled = webAn && (a == "brave" || freigaben.WebAusweichen);
+            webAdresse.Enabled = webAn && (a == "searxng" || freigaben.WebAusweichen);
             searxKnopf.Visible = a == "searxng";
             searxKnopf.Enabled = webAn && !searxLaeuft;
             braveKnopf.Visible = a == "brave";

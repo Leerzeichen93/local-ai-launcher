@@ -39,7 +39,7 @@ if ! command -v apt-get >/dev/null 2>&1; then
 fi
 
 PAKETE="mono-complete poppler-utils tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng libsqlite3-0 \
-libvulkan1 mesa-vulkan-drivers python3 python3-pygame curl git zenity fontconfig unzip"
+libvulkan1 mesa-vulkan-drivers python3 python3-venv python3-pygame curl git zenity fontconfig unzip"
 
 echo "Installiert jetzt (einmalig, ca. 300 MB):"
 echo "  $PAKETE" | fold -s -w 76

@@ -98,9 +98,8 @@ denselben Ordner. Danach im Starter "Liste neu laden".
   Strata) laufen sichtbar in einem Terminalfenster.
 - "Wie das System" beim Farbschema folgt Ubuntu (Einstellungen >
   Darstellung > Hell/Dunkel), angewendet beim Start des Starters.
-- SearXNG braucht Docker: über das App Center installieren oder im
-  Terminal "sudo apt install docker.io" und den Benutzer in die Gruppe
-  docker aufnehmen. Danach "SearXNG einrichten".
+- SearXNG braucht kein Docker: "SearXNG einrichten" lädt es in den Ordner
+  searxng neben dem Starter und startet es bei Bedarf von selbst.
 - Der Starter sieht wie unter Windows aus, die Fensterelemente (Listen,
   Bildlaufleisten) zeichnet Mono aber etwas schlichter.
 
