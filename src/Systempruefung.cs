@@ -117,6 +117,9 @@ namespace ModellStarter
                 string gesamt = Lesen(Path.Combine(geraet, "mem_info_vram_total"));
                 long b;
                 if (gesamt != null && long.TryParse(gesamt.Trim(), out b) && b > 0) g.VramGb = b / 1073741824.0;
+                // NVIDIA: Name und Grafikspeicher kennt nur der Herstellertreiber. Ohne sie stünde bei Notebooks
+                // manchmal die Intel-Grafik vorn, und „Automatisch“ würde die NVIDIA-Karte übergehen.
+                if (g.Hersteller == "nvidia" && NvidiaTreiber.Name.Length > 0) { g.Name = NvidiaTreiber.Name; g.VramGb = NvidiaTreiber.VramGb; }
                 l.Add(g);
             }
         }
@@ -139,6 +142,62 @@ namespace ModellStarter
         {
             List<GrafikAdapter> l = Adapter();
             return l.Count > 0 ? l[0].Hersteller : "keine";
+        }
+    }
+
+    // Linux: Was kann der installierte NVIDIA-Treiber? Gelesen über nvidia-smi (gehört zum Herstellertreiber).
+    // Mit dem freien Treiber (nouveau) gibt es kein nvidia-smi, dann läuft auch CUDA nicht.
+    static class NvidiaTreiber
+    {
+        static readonly object sperre = new object();
+        static bool gelesen;
+        static string name = "";
+        static double vramGb = -1;
+        static int treiber;             // Hauptversion, z. B. 580; 0 = kein Herstellertreiber
+        static double architektur;      // „compute capability“, z. B. 8.6 (RTX 3000); 0 = unbekannt
+
+        public static string Name { get { Einlesen(); return name; } }
+        public static double VramGb { get { Einlesen(); return vramGb; } }
+        public static int Treiber { get { Einlesen(); return treiber; } }
+
+        static void Einlesen()
+        {
+            lock (sperre)
+            {
+                if (gelesen) return;
+                gelesen = true;
+                if (!Plattform.IstLinux) return;
+                string aus;
+                if (Netz.Ausgabe("nvidia-smi", "--query-gpu=name,memory.total,driver_version,compute_cap --format=csv,noheader,nounits", 10000, out aus) == 0)
+                    Auswerten(aus);
+            }
+        }
+
+        // Erste Zeile, z. B. „NVIDIA GeForce RTX 3060 Laptop GPU, 6144, 580.95.05, 8.6“
+        static void Auswerten(string aus)
+        {
+            string[] t = (aus ?? "").Trim().Split('\n')[0].Split(',');
+            if (t.Length < 4) return;
+            System.Globalization.CultureInfo inv = System.Globalization.CultureInfo.InvariantCulture;
+            double d;
+            int n;
+            if (!int.TryParse(t[2].Trim().Split('.')[0], out n)) return;
+            treiber = n;
+            name = t[0].Trim();
+            if (double.TryParse(t[1].Trim(), System.Globalization.NumberStyles.Float, inv, out d)) vramGb = d / 1024.0;
+            if (double.TryParse(t[3].Trim(), System.Globalization.NumberStyles.Float, inv, out d)) architektur = d;
+        }
+
+        // Höchste CUDA-Hauptversion, die Treiber und Karte unterstützen (0 = kein CUDA).
+        // CUDA 13 braucht Treiber ab 580 und eine Karte ab Turing (GTX 16xx, RTX 20xx = 7.5), CUDA 12 Treiber ab 525.
+        public static int CudaHoechstens
+        {
+            get
+            {
+                Einlesen();
+                if (treiber >= 580 && architektur >= 7.5) return 13;
+                return treiber >= 525 ? 12 : 0;
+            }
         }
     }
 
@@ -590,7 +649,10 @@ namespace ModellStarter
             Status("Sucht die neueste llama.cpp-Version auf GitHub …");
             LlamaRelease rel = LlamaUpdate.Neueste();
             string ziel = Path.Combine(konfig.ProgrammOrdner, "llama");
-            if (!LlamaUpdate.Installieren(rel, LlamaUpdate.VarianteAusHersteller(hersteller), "", ziel, false, Status, out meldung)) return false;
+            string variante = LlamaUpdate.VarianteAusHersteller(hersteller);
+            // Fehlt in diesem Build gerade das CUDA-Paket für Linux: Vulkan läuft auf jeder Karte
+            if (Plattform.IstLinux && variante == "cuda" && LlamaUpdate.DateienWaehlen(rel, variante, "").Count == 0) variante = "vulkan";
+            if (!LlamaUpdate.Installieren(rel, variante, "", ziel, false, Status, out meldung)) return false;
             konfig.Eintraege["llama_ordner"] = konfig.FuerIni(ziel);
             konfig.PfadeBestimmen();
             try { konfig.Speichern(); } catch { }
@@ -717,10 +779,15 @@ namespace ModellStarter
             switch (hersteller)
             {
                 case "nvidia":
+                    if (cuda && !cudart && Plattform.IstLinux && !CudaImSystem())
+                        return new Pruefpunkt(1, titel + ": CUDA, aber cudart fehlt", "Zum CUDA-Paket gehört das cudart-Paket mit derselben CUDA-Nummer. Ohne diese Dateien rechnet nur der Prozessor. Mit dem Knopf lädt der Starter beides.");
                     if (cuda && !cudart && !Plattform.IstLinux)
                         return new Pruefpunkt(1, titel + ": CUDA, aber cudart fehlt", "Zur CUDA-ZIP gehört eine cudart-ZIP mit derselben CUDA-Nummer. Diese auch in den llama-Ordner entpacken, sonst startet der Server nicht.");
                     if (cuda) return new Pruefpunkt(0, titel + ": CUDA", "Passt zu NVIDIA.");
-                    if (vulkan && Plattform.IstLinux) return new Pruefpunkt(0, titel + ": Vulkan", "Passt zu NVIDIA (mit dem Herstellertreiber). Für Linux gibt es fertige Pakete nur mit Vulkan; CUDA wäre nur selbst gebaut etwas schneller.");
+                    if (Plattform.IstLinux && NvidiaTreiber.CudaHoechstens > 0)
+                        return new Pruefpunkt(1, titel + ": " + (vulkan ? "Vulkan" : liste), "Läuft auch mit NVIDIA, liest lange Eingaben mit CUDA aber meist schneller ein. Der Treiber (" + NvidiaTreiber.Treiber
+                            + ") unterstützt CUDA. Umstellen mit dem Knopf oder unter „Aktualisieren …“ (dort mit Sicherung). Vorher den Server anhalten.");
+                    if (vulkan && Plattform.IstLinux) return new Pruefpunkt(0, titel + ": Vulkan", "Läuft auf NVIDIA. Für das schnellere CUDA fehlt der Herstellertreiber ab Version 525 (Ubuntu: „Zusätzliche Treiber“).");
                     if (vulkan) return new Pruefpunkt(1, titel + ": Vulkan", "Läuft auch mit NVIDIA, die CUDA-Version ist aber meist schneller (…-bin-win-cuda-…-x64.zip plus cudart).");
                     return new Pruefpunkt(1, titel + ": " + liste, "Für NVIDIA die CUDA-Version laden. Ob die Karte trotzdem erkannt wird, zeigt der nächste Punkt.");
                 case "amd":
@@ -734,6 +801,13 @@ namespace ModellStarter
                 default:
                     return new Pruefpunkt(0, titel + ": " + liste, "Für den Betrieb nur mit CPU reicht jede Version.");
             }
+        }
+
+        // Linux: Ist CUDA im System installiert (z. B. bei einem selbst gebauten llama.cpp)?
+        static bool CudaImSystem()
+        {
+            string aus;
+            return Netz.Ausgabe("/sbin/ldconfig", "-p", 5000, out aus) == 0 && aus.Contains("libcudart.so");
         }
 
         // llama-server --list-devices: Welche Geräte sieht llama.cpp wirklich?

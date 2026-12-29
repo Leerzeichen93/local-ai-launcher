@@ -54,8 +54,9 @@ Startet das Symbol auf dem Schreibtisch nicht: Rechtsklick darauf >
 Beim ersten Start öffnet sich die Systemprüfung:
 - Grafikkarte wählen (oder "Automatisch").
 - Fehlt etwas, fragt der Starter "Jetzt automatisch installieren?":
-    llama.cpp     die neueste Linux-Version von GitHub, mit Grafikkarte
-                  die Vulkan-Version, sonst die CPU-Version. Landet in
+    llama.cpp     die neueste Linux-Version von GitHub: CUDA für NVIDIA
+                  (mit Herstellertreiber), Vulkan für andere
+                  Grafikkarten, sonst die CPU-Version. Landet in
                   ~/ki/starter/llama.
     Claude Code   offizieller Installer von Anthropic, ohne Passwort,
                   in ~/.local/bin/claude
@@ -65,13 +66,15 @@ Beim ersten Start öffnet sich die Systemprüfung:
 
 4. Grafikkarte
 --------------
-Für Linux gibt es fertige llama.cpp-Pakete mit Vulkan (alle
-Grafikkarten), ROCm (AMD) und nur CPU. Eine CUDA-Version gibt es für
-Linux nicht fertig, Vulkan läuft aber auch auf NVIDIA gut.
+Für Linux gibt es fertige llama.cpp-Pakete mit CUDA (NVIDIA), Vulkan
+(alle Grafikkarten), ROCm (AMD) und nur CPU. CUDA liest lange Eingaben
+auf NVIDIA-Karten meist schneller ein als Vulkan. Das CUDA-Toolkit muss
+nicht installiert werden, der Starter lädt die nötigen Dateien mit.
 
 - NVIDIA: den Herstellertreiber verwenden. Ubuntu: "Software &
   Aktualisierungen" > Reiter "Zusätzliche Treiber" > den empfohlenen
   "nvidia-driver-…" wählen, anwenden, neu starten. Er bringt Vulkan mit.
+  CUDA braucht den Treiber ab Version 525, für CUDA 13 ab 580.
   nvidia-smi gehört dazu, damit zeigt der Starter den Grafikspeicher.
 - AMD und Intel: der Treiber ist in Ubuntu schon enthalten (Mesa).
 - Andere Variante (z. B. ROCm): im Starter "Aktualisieren …" > bei

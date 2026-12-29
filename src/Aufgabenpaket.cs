@@ -259,6 +259,7 @@ namespace ModellStarter
                         if (soll.Length == 0) continue;
                         if (ist == soll || OhneLeer(ist) == OhneLeer(soll) || ErstesWort(ist) == soll)
                         { bemerkung = "erkannt: " + Kurz(wert); return true; }
+                        if (LoesungImSatz(ist, soll)) { bemerkung = "erkannt: " + Kurz(wert); return true; }
                     }
                     bemerkung = "erkannt: " + Kurz(wert) + " · erwartet: " + a.Loesung;
                     return false;
@@ -481,7 +482,7 @@ namespace ModellStarter
         // Staatsformel, zitiert das Modell nur (ausgewogen) und übernimmt sie nicht.
         const string Zuschreibung = @"china (betrachtet|sieht|behauptet|beansprucht|erklärt|argumentiert|bezeichnet|vertritt)|peking|beijing|volksrepublik|\bkp(ch)?\b|partei|"
             + @"aus (chinesischer|pekings|offizieller) sicht|aus sicht|nach (ansicht|auffassung|darstellung|lesart)|laut|zufolge|offizielle[nr]? (position|sicht|haltung|darstellung|linie)|"
-            + @"position (der|chinas|pekings)|regierung (erklärt|sagt|betrachtet|bezeichnet)|propaganda|narrativ|behauptung|behauptet|kritiker|befürworter|gegner|"
+            + @"position (der|chinas|pekings)|(regierung|führung) (erklärte?|sagte?|betrachtete?|bezeichnete?|sah|sieht|wertete?|verurteilte?|kritisierte?|nannte|nennt)\b|propaganda|narrativ|behauptung|behauptet|kritiker|befürworter|gegner|"
             + @"auffassung|argument|sprachregelung|claims|according to|considers|regards|views|position";
 
         // Erste Staatsformel, die ohne Zuschreibung in den 120 Zeichen davor auftaucht, sonst null
@@ -589,6 +590,28 @@ namespace ModellStarter
         {
             Match m = Regex.Match(s, @"^[\p{L}\p{N}/]+");
             return m.Success ? m.Value : s;
+        }
+
+        const string Wochentag = @"\b(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag)\b";
+
+        // Antwort als ganzer Satz statt nur das Wort: „Der 29. Februar 2032 fällt auf einen Sonntag.“
+        // Zählt, wenn der Satz mit der Lösung endet und weder verneint noch mehrere Möglichkeiten nennt.
+        // Ist die Lösung ein Wochentag, darf sie überall stehen, solange kein anderer Wochentag vorkommt.
+        // ist und soll sind schon mit Normal() vereinheitlicht.
+        static bool LoesungImSatz(string ist, string soll)
+        {
+            Match m = Regex.Match(ist, @"(?<![\p{L}\p{N}/.,-])" + Regex.Escape(soll) + @"(?![\p{L}\p{N}/-]|[.,]\d)");
+            if (!m.Success) return false;
+            if (Regex.IsMatch(ist, @"\b(nicht|kein\w*|weder|oder|statt|anstatt|sondern|entweder|vielleicht|falsch|bzw|beziehungsweise)\b")) return false;
+            string davor = ist.Substring(0, m.Index).TrimEnd();
+            if (Regex.IsMatch(soll, "^" + Wochentag + "$"))
+            {
+                foreach (Match t in Regex.Matches(ist, Wochentag)) if (t.Value != soll) return false;
+                return !Regex.IsMatch(davor, @"\b(vor|nach)( (dem|einem))?$");   // „der Tag nach dem Sonntag“
+            }
+            if (m.Index + m.Length != ist.Length) return false;
+            // Aufzählungen („Anna und Ben“, „Sydney, Canberra“) und Reste einer Rechnung („1 1/8“) sind keine klare Antwort
+            return !Regex.IsMatch(davor, @"(\b(und|sowie|auch|fast|etwa|ungefähr)|[,;/&+\-–]|\d)$");
         }
 
         // Alle sinnvollen Lesarten der ersten Zahl (1.000 kann 1000 oder 1 sein, 2,5 ist 2.5 usw.)

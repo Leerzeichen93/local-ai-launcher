@@ -320,9 +320,9 @@ namespace ModellStarter
                 k = NeueKarte("Einrichtung auf einem neuen Rechner", "Gilt für Ubuntu und verwandte Systeme (Debian, Linux Mint, Pop!_OS). Ausführlich in EINRICHTUNG-LINUX.txt im Ordner des Starters.");
                 Absatz(k, "1.  Einen Ordner anlegen, z. B. ki im persönlichen Ordner, darin die Ordner modelle und starter. Das Paket des Starters nach starter entpacken.");
                 Absatz(k, "2.  Im Ordner starter: Rechtsklick auf einrichten.sh > „Als Programm ausführen“. Ein Terminal fragt einmal nach dem Passwort und installiert Mono, Poppler, Tesseract, SQLite, Vulkan und pygame. Danach steht der Modell-Starter im Anwendungsmenü und auf dem Schreibtisch.");
-                Absatz(k, "3.  Beim ersten Start lädt die Systemprüfung llama.cpp für Linux (mit Grafikkarte die Vulkan-Version, sonst CPU) und bietet Claude Code an. Beides geht später über „Aktualisieren …“.");
+                Absatz(k, "3.  Beim ersten Start lädt die Systemprüfung llama.cpp für Linux (NVIDIA: CUDA, andere Grafikkarten: Vulkan, sonst CPU) und bietet Claude Code an. Beides geht später über „Aktualisieren …“.");
                 Absatz(k, "4.  Modelle als .gguf-Dateien (z. B. von huggingface.co) in den Ordner modelle legen. Unterordner sind erlaubt, Dateien nicht umbenennen.");
-                Absatz(k, "5.  NVIDIA: den Herstellertreiber verwenden (Ubuntu: „Software & Aktualisierungen“ > „Zusätzliche Treiber“). Er bringt Vulkan mit.");
+                Absatz(k, "5.  NVIDIA: den Herstellertreiber verwenden (Ubuntu: „Software & Aktualisierungen“ > „Zusätzliche Treiber“). CUDA braucht ihn ab Version 525.");
                 Absatz(k, "6.  Claude Code läuft unter Linux in einem eigenen Terminalfenster statt im Reiter „Terminal“.");
             }
             else

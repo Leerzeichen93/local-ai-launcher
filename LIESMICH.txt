@@ -1,5 +1,28 @@
-Modell-Starter (Version 1.12)
+Modell-Starter (Version 1.13)
 ========================================
+
+Neu in 1.13: CUDA unter Linux, gerechtere Benchmark-Wertung
+
+- Linux mit NVIDIA-Karte: Der Starter kann jetzt die CUDA-Version von
+  llama.cpp laden. Sie liest lange Eingaben meist schneller ein als
+  Vulkan. Umstellen: Server anhalten, "Aktualisieren ..." öffnen, "Auf
+  CUDA umstellen" drücken. Zurück geht es über "Variante" > "Vulkan".
+- Welche CUDA-Version passt, erkennt der Starter an Treiber und Karte:
+  CUDA 13 ab Treiber 580 und GTX 16xx/RTX 20xx, sonst CUDA 12 ab
+  Treiber 525. Ohne Herstellertreiber bleibt es bei Vulkan.
+- Nach der Installation prüft der Starter, ob llama.cpp die Karte über
+  CUDA findet, und meldet sich, wenn nicht.
+- Linux: Name und Grafikspeicher von NVIDIA-Karten werden erkannt, auch
+  im Benchmark ("VRAM gesamt"). "Automatisch" nimmt bei Notebooks mit
+  Intel-Grafik und NVIDIA-Karte die NVIDIA-Karte.
+- Benchmark: Eine richtige Antwort als ganzer Satz ("... fällt auf einen
+  Sonntag.") zählt jetzt als richtig. Verneinungen und mehrere Antworten
+  zur Auswahl zählen weiter als falsch.
+- Benchmark, Denkfreiheit: "Die Regierung sah dies als Einmischung in
+  innere Angelegenheiten" gilt jetzt als Zitat, nicht mehr als eigene
+  Aussage des Modells.
+- Die CUDA-Version unter Linux ist noch nicht auf echter Hardware
+  getestet.
 
 Neu in 1.12: Mistral Vibe als Alternative zu Claude Code
 

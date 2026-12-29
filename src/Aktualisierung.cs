@@ -264,8 +264,8 @@ namespace ModellStarter
                 if (n.StartsWith("ggml-vulkan")) vulkan = true;
                 if (n.StartsWith("ggml-hip")) hip = true;
                 if (n.StartsWith("ggml-sycl")) sycl = true;
-                Match m = Regex.Match(n, @"^(cudart|cublas)64_(\d+)\.dll$");
-                if (m.Success) cudaVersion = m.Groups[2].Value;
+                Match m = Regex.Match(n, @"^(?:cudart|cublas)(?:64_(\d+)\.dll|\.so\.(\d+))$");   // cudart64_13.dll, libcudart.so.13
+                if (m.Success) cudaVersion = m.Groups[1].Value + m.Groups[2].Value;
             }
             if (cuda) return "cuda";
             if (hip) return "hip";
@@ -287,10 +287,18 @@ namespace ModellStarter
             }
         }
 
+        // „CUDA (NVIDIA)“ → „CUDA“
+        public static string VarianteKurz(string v)
+        {
+            string t = VarianteText(v);
+            int k = t.IndexOf(" (");
+            return k > 0 ? t.Substring(0, k) : t;
+        }
+
         public static string VarianteAusHersteller(string hersteller)
         {
-            // Für Linux gibt es fertige Dateien nur für CPU, Vulkan und ROCm; Vulkan läuft auf allen Grafikkarten
-            if (Plattform.IstLinux) return hersteller == "keine" ? "cpu" : "vulkan";
+            // Linux: CUDA nur, wenn der NVIDIA-Treiber es kann; Vulkan läuft auf allen Grafikkarten
+            if (Plattform.IstLinux) return hersteller == "keine" ? "cpu" : hersteller == "nvidia" && NvidiaTreiber.CudaHoechstens > 0 ? "cuda" : "vulkan";
             return hersteller == "nvidia" ? "cuda" : hersteller == "keine" ? "cpu" : "vulkan";
         }
 
@@ -352,9 +360,9 @@ namespace ModellStarter
             List<string> laden = new List<string>();
             if (Plattform.IstLinux)
             {
-                // llama-bNNNN-bin-ubuntu-x64.tar.gz (CPU), -ubuntu-vulkan-x64, -ubuntu-rocm-7.2-x64; CUDA und SYCL gibt es
-                // für Linux nicht fertig, dafür nimmt der Starter Vulkan (läuft auch auf NVIDIA mit dem Herstellertreiber)
+                // llama-bNNNN-bin-ubuntu-x64.tar.gz (CPU), -ubuntu-vulkan-x64, -ubuntu-rocm-7.2-x64, -ubuntu-cuda-13.5-x64
                 string arch = Plattform.IstArm ? "arm64" : "x64";
+                if (variante == "cuda") return CudaLinuxWaehlen(r, arch, NvidiaTreiber.CudaHoechstens);
                 string art = variante == "cpu" ? "" : variante == "hip" ? @"rocm-[\d.]+-" : "vulkan-";
                 string lm = @"^llama-.*-bin-ubuntu-" + art + arch + @"\.(tar\.gz|zip)$";
                 foreach (string n in r.Dateien.Keys)
@@ -392,6 +400,47 @@ namespace ModellStarter
             return laden;
         }
 
+        // Linux: neuestes CUDA-Paket, das Treiber und Karte vertragen, mit dem passenden cudart-Paket (Laufzeit von NVIDIA).
+        // Nur beide zusammen: ohne cudart lädt llama.cpp CUDA nicht und rechnet still auf dem Prozessor.
+        public static List<string> CudaLinuxWaehlen(LlamaRelease r, string arch, int hoechstens)
+        {
+            List<string> laden = new List<string>();
+            Version beste = null;
+            foreach (string n in r.Dateien.Keys)
+            {
+                Match m = Regex.Match(n, @"^llama-.*-bin-ubuntu-cuda-(\d+\.\d+)-" + arch + @"\.tar\.gz$", RegexOptions.IgnoreCase);
+                if (!m.Success) continue;
+                Version v = new Version(m.Groups[1].Value);
+                if (v.Major > hoechstens || (beste != null && v <= beste)) continue;
+                string laufzeit = null;
+                foreach (string c in r.Dateien.Keys)
+                    if (Regex.IsMatch(c, @"^cudart-.*-ubuntu-cuda-" + Regex.Escape(m.Groups[1].Value) + "-" + arch + @"\.tar\.gz$", RegexOptions.IgnoreCase)) { laufzeit = c; break; }
+                if (laufzeit == null) continue;
+                beste = v;
+                laden.Clear();
+                laden.Add(n);
+                laden.Add(laufzeit);
+            }
+            return laden;
+        }
+
+        // Ordner für Downloads. Unter Linux nicht /tmp: Das liegt oft im Arbeitsspeicher, und CUDA braucht entpackt über 1 GB.
+        static string Zwischenordner(string name)
+        {
+            if (!Plattform.IstLinux) return Path.Combine(Path.GetTempPath(), name);
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache", name);
+        }
+
+        // Linux: Sieht das frisch installierte llama-server die NVIDIA-Karte über CUDA? null = ja, sonst Hinweis.
+        static string CudaTesten(string ordner)
+        {
+            string aus;
+            int code = Netz.Ausgabe(Path.Combine(ordner, Plattform.LlamaServer), "--list-devices", 60000, out aus);
+            if (code == 0 && Regex.IsMatch(aus, @"^\s*CUDA\d+\s*:", RegexOptions.Multiline)) return null;
+            return "Achtung: llama-server findet die Grafikkarte über CUDA nicht. So würde nur der Prozessor rechnen. "
+                + "Bitte unter „Aktualisieren …“ die Variante „Vulkan“ installieren.\nMeldung: " + Netz.LetzteZeilen(aus, 3);
+        }
+
         // Lädt, entpackt in einen Zwischenordner und kopiert dann in den Zielordner.
         public static bool Installieren(LlamaRelease r, string variante, string cudaVorher, string ziel, bool sichern,
             Action<string> status, out string meldung)
@@ -403,7 +452,7 @@ namespace ModellStarter
                 return false;
             }
 
-            string zwischen = Path.Combine(Path.GetTempPath(), "modell-starter-update");
+            string zwischen = Zwischenordner("modell-starter-update");
             string entpackt = Path.Combine(zwischen, "llama-" + r.Tag);
             try { if (Directory.Exists(zwischen)) Directory.Delete(zwischen, true); } catch { }
             Directory.CreateDirectory(entpackt);
@@ -430,7 +479,7 @@ namespace ModellStarter
         // Mehrere ZIPs gehen auch, etwa llama.cpp und die passende cudart-Datei.
         public static bool AusZipInstallieren(string[] zips, string ziel, bool sichern, Action<string> status, out string meldung)
         {
-            string zwischen = Path.Combine(Path.GetTempPath(), "modell-starter-eigenes-llama");
+            string zwischen = Zwischenordner("modell-starter-eigenes-llama");
             string entpackt = Path.Combine(zwischen, "llama");
             try { if (Directory.Exists(zwischen)) Directory.Delete(zwischen, true); } catch { }
             Directory.CreateDirectory(entpackt);
@@ -467,6 +516,11 @@ namespace ModellStarter
                 if (quelle != entpackt)
                     foreach (string f in Directory.GetFiles(entpackt))
                         File.Copy(f, Path.Combine(quelle, Path.GetFileName(f)), true);
+                // Linux: Das cudart-Paket hat einen eigenen Unterordner, seine Bibliotheken gehören neben llama-server
+                if (Plattform.IstLinux)
+                    foreach (string f in Directory.GetFiles(entpackt, "lib*.so*", SearchOption.AllDirectories))
+                        if (Regex.IsMatch(Path.GetFileName(f), @"^lib(cudart|cublas|cublasLt)\.so") && !Netz.GleicherOrdner(Path.GetDirectoryName(f), quelle))
+                            File.Copy(f, Path.Combine(quelle, Path.GetFileName(f)), true);
 
                 Directory.CreateDirectory(ziel);
 
@@ -510,9 +564,12 @@ namespace ModellStarter
                 }
                 string cv;
                 string v = VarianteImOrdner(ziel, out cv);
+                string cudaHinweis = null;
+                if (Plattform.IstLinux && v == "cuda") { status("Prüft, ob CUDA die Grafikkarte findet …"); cudaHinweis = CudaTesten(ziel); }
                 meldung = bezeichnung + " ist installiert in\n" + ziel
                     + (v.Length > 0 ? "\n\nVariante: " + VarianteText(v) + (v == "cuda" && cv.Length > 0 ? " " + cv : "") : "")
-                    + (sicherung != null ? "\n\nDie alte Version liegt als Sicherung in\n" + sicherung : "");
+                    + (sicherung != null ? "\n\nDie alte Version liegt als Sicherung in\n" + sicherung : "")
+                    + (cudaHinweis != null ? "\n\n" + cudaHinweis : "");
                 return true;
             }
         }
@@ -767,7 +824,7 @@ namespace ModellStarter
         int llamaNummer;
         int? llamaAbstand;            // Änderungen zwischen installiertem Stand und neuestem Build (null = unbekannt)
         string llamaVariante = "", cudaVorher = "", claudeVersion = "", claudeNeueste = "";
-        bool laeuft;
+        bool laeuft, cudaVorgeschlagen;
 
         public bool Geaendert;   // etwas wurde installiert: Hauptfenster soll neu einlesen
         public bool NeustartGewuenscht;   // neue Starter-Version eingespielt: Hauptfenster schließt sich, das Skript baut und startet neu
@@ -817,6 +874,7 @@ namespace ModellStarter
             variante = Plattform.IstLinux
                 ? Wahl.Liste(
                     new Wahl("auto", "Wie bisher"),
+                    new Wahl("cuda", "CUDA (NVIDIA)"),
                     new Wahl("vulkan", "Vulkan (alle Grafikkarten)"),
                     new Wahl("hip", "ROCm (AMD Radeon)"),
                     new Wahl("cpu", "Nur CPU"))
@@ -830,6 +888,7 @@ namespace ModellStarter
             variante.Width = S(410);
             variante.Margin = new Padding(0, S(8), S(8), 0);
             Wahl.Setzen(variante, "auto");
+            variante.SelectedIndexChanged += delegate { if (!laeuft) { KnoepfeBeschriften(); LlamaOrdnerPruefen(); } };
             l.Controls.Add(variante, 1, 3);
             l.SetColumnSpan(variante, 1);
 
@@ -1074,6 +1133,7 @@ namespace ModellStarter
                 int ln = LlamaUpdate.InstallierteNummer(lOrdner, out lText, out lCommit);
                 string cuda;
                 string lv = LlamaUpdate.VarianteImOrdner(lOrdner, out cuda);
+                string passend = LlamaUpdate.VarianteAusHersteller(GewaehlterHersteller());
                 LlamaRelease rel = null; string relFehler = null;
                 try { rel = LlamaUpdate.Neueste(); } catch (Exception ex) { relFehler = ex.Message; }
                 int? abstand = rel != null && ln == 0 ? LlamaUpdate.AenderungenSeit(lCommit, rel.Tag) : null;
@@ -1092,6 +1152,14 @@ namespace ModellStarter
                     llamaNeu.Text = rel != null ? LlamaNeuText() : "nicht abrufbar (" + relFehler + ")";
                     claudeInstalliert.Text = cv.Length > 0 ? cv + (ClaudeUpdate.IstNpm(cExe) ? " · über npm installiert" : "") : (File.Exists(cExe) ? "vorhanden, Version unbekannt" : "nicht installiert");
                     claudeNeu.Text = cn.Length > 0 ? cn : "nicht abrufbar (" + cFehler + ")";
+                    // Linux: Liegt noch Vulkan da, obwohl der NVIDIA-Treiber CUDA kann, CUDA vorschlagen (liest schneller ein).
+                    // Nur einmal je Fenster, damit eine eigene Wahl stehen bleibt.
+                    if (Plattform.IstLinux && !cudaVorgeschlagen && lv == "vulkan" && passend == "cuda" && Wahl.Lesen(variante) == "auto"
+                        && rel != null && LlamaUpdate.DateienWaehlen(rel, "cuda", "").Count > 0)
+                    {
+                        cudaVorgeschlagen = true;
+                        Wahl.Setzen(variante, "cuda");
+                    }
                     Sperren(false);
                     KnoepfeBeschriften();
                     LlamaOrdnerPruefen();
@@ -1143,7 +1211,10 @@ namespace ModellStarter
         {
             bool llamaFehlt = llamaNummer == 0 && llamaInstalliert.Text.StartsWith("nicht");
             llamaKnopf.Text = llamaFehlt ? "llama.cpp installieren" : LlamaNeuer ? "llama.cpp aktualisieren" : "llama.cpp neu installieren";
-            llamaKnopf.Art = llamaFehlt || LlamaNeuer ? KnopfArt.Primaer : KnopfArt.Sekundaer;
+            string vw = Wahl.Lesen(variante);
+            bool wechsel = !llamaFehlt && llamaVariante.Length > 0 && vw != "auto" && vw != llamaVariante;
+            if (wechsel) llamaKnopf.Text = "Auf " + LlamaUpdate.VarianteKurz(vw) + " umstellen";
+            llamaKnopf.Art = llamaFehlt || LlamaNeuer || wechsel ? KnopfArt.Primaer : KnopfArt.Sekundaer;
             llamaKnopf.Enabled = !laeuft;
             claudeKnopf.Text = claudeVersion.Length == 0 && claudeInstalliert.Text.StartsWith("nicht") ? "Claude Code installieren"
                 : ClaudeNeuer || claudeVersion.Length == 0 ? "Claude Code aktualisieren" : "Claude Code neu holen";
@@ -1183,6 +1254,9 @@ namespace ModellStarter
             else if (Directory.Exists(ordner)) text = "Hier liegt noch kein llama-server. Die neue Version wird in diesen Ordner gelegt.";
             else text = "Der Ordner wird angelegt.";
             text += " Geladen wird: " + LlamaUpdate.VarianteText(v) + ".";
+            if (Plattform.IstLinux && v == "cuda")
+                text += NvidiaTreiber.CudaHoechstens == 0 ? " CUDA braucht den NVIDIA-Herstellertreiber ab Version 525, gefunden wurde keiner."
+                    : llamaVariante == "vulkan" ? " CUDA liest lange Eingaben auf NVIDIA-Karten meist schneller ein als Vulkan. Der Download ist deutlich größer." : "";
             if (!Netz.GleicherOrdner(ordner, konfig.LlamaOrdner)) text += " Der Starter benutzt danach diesen Ordner.";
             llamaStatus.ForeColor = Design.Gedaempft;
             llamaStatus.Text = text;
