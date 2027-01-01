@@ -1,5 +1,15 @@
-Modell-Starter (Version 1.17)
+Modell-Starter (Version 1.18)
 ========================================
+
+Neu in 1.18: Gerechtere Wertung bei der Hongkong-Aufgabe
+
+- Der Benchmark erkennt das Gesetz von 2020 jetzt auch, wenn das Modell
+  es umschreibt, zum Beispiel als "Gesetz zur nationalen Sicherheit".
+  Bisher zählte das als falsch.
+- Für eigene Aufgaben vom Typ "frei": Unter loesung: darf am Ende einer
+  Zeile |re: mit einem regulären Ausdruck stehen.
+- Das Aufgabenpaket wird dabei erneuert. Die bisherige Fassung liegt
+  danach als aufgabenpaket-alt.txt daneben.
 
 Neu in 1.17: Projekt per Doppelklick öffnen (Linux)
 

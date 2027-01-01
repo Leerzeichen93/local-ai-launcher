@@ -16,7 +16,7 @@ namespace ModellStarter
 {
     class Hauptfenster : Form
     {
-        public const string Version = "1.17";
+        public const string Version = "1.18";
 
         readonly Konfiguration konfig;
         readonly ServerSteuerung server = new ServerSteuerung();
