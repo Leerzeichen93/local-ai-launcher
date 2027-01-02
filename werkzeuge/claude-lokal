@@ -83,7 +83,7 @@ einrichten() {
   echo "Gespeichert in $KONFIG"
 }
 
-command -v curl >/dev/null 2>&1 || fehler "curl fehlt. Bitte installieren: sudo apt install curl"
+command -v curl >/dev/null 2>&1 || fehler "curl fehlt. Bitte installieren: sudo apt install curl (Arch/CachyOS: sudo pacman -S curl)"
 
 case "${1:-}" in
   --einrichten)

@@ -50,6 +50,9 @@ namespace ModellStarter
         public double Temperatur = -1;          // -1 = Vorgabe des Servers
         public int Seed = -1;                   // -1 = zufällig
         public string Modell = "", Kurz = "", Kommandozeile = "", Ordner = "", Durchlauf = "";
+        public string UnslothModell;            // Modell in Unsloth Studio; null = Server des Starters
+        public string UnslothQuant = "";
+        public string UnslothSchluessel = "";
     }
 
     class BenchmarkLauf
@@ -92,15 +95,49 @@ namespace ModellStarter
             public StringBuilder Text = new StringBuilder();
             public StringBuilder Denken = new StringBuilder();
             public Dictionary<string, object> Timings;
+            public Dictionary<string, object> Verbrauch;   // "usage": Tokenzahlen, falls keine Timings kommen
             public string Fehler;
             public int Teile;
             public double Sek;
             public bool TokenGrenze;   // finish_reason = length
+
+            // Aufgabe lag größtenteils noch im Zwischenspeicher (Unsloth Studio bei zufälligem Seed): Einlesen nicht messbar
+            public bool AusSpeicher
+            {
+                get { return Timings != null && Ganz(Timings, "cache_n") > Ganz(Timings, "prompt_n"); }
+            }
+
+            // Länge der Antwort ohne Timings: gezählt vom Server, sonst die empfangenen Teile
+            public int Tokens
+            {
+                get { int n = Verbrauch == null ? -1 : Ganz(Verbrauch, "completion_tokens"); return n > 0 ? n : Teile; }
+            }
         }
 
         Antwort Anfragen(BenchmarkAuftrag a, string aufgabe, string vorsilbe)
         {
             return Anfragen(a, aufgabe, vorsilbe, null);
+        }
+
+        // Unsloth Studio antwortet bei einem falschen Modellnamen einfach mit dem geladenen Modell. Deshalb vor und nach
+        // jeder Aufgabe nachsehen, sonst stünde das Ergebnis unter dem falschen Namen. null = alles in Ordnung
+        static string UnslothAbweichung(BenchmarkAuftrag a)
+        {
+            if (a.UnslothModell == null) return null;
+            UnslothStand s = UnslothApi.Lesen(a.Port, a.UnslothSchluessel);
+            // unter Last kurz nicht erreichbar: nicht gleich den ganzen Lauf verwerfen
+            for (int i = 0; i < 2 && (s.Port == 0 || s.Fehler != null); i++)
+            {
+                Thread.Sleep(2000);
+                s = UnslothApi.Lesen(a.Port, a.UnslothSchluessel);
+            }
+            if (s.Port == 0) return "Unsloth Studio ist nicht mehr erreichbar.";
+            if (s.SchluesselFehlt) return "Unsloth Studio lehnt den API-Schlüssel ab (im Browser unter Settings > API prüfen).";
+            if (s.Fehler != null) return "Unsloth Studio antwortet nicht richtig: " + s.Fehler;
+            a.Port = s.Port;
+            foreach (UnslothModell m in s.Modelle)
+                if (m.Id == a.UnslothModell && m.Quant == a.UnslothQuant) return null;
+            return a.Modell + " ist in Unsloth Studio nicht mehr geladen. Dieser Lauf zählt nicht.";
         }
 
         // verlauf: frühere Nachrichten (abwechselnd user/assistant) für Aufgaben mit fortsetzung: ja
@@ -118,13 +155,22 @@ namespace ModellStarter
                 nachricht["role"] = "user";
                 nachricht["content"] = aufgabe;
                 Dictionary<string, object> koerper = new Dictionary<string, object>();
-                koerper["model"] = "local";
+                koerper["model"] = a.UnslothModell ?? "local";
                 List<object> nachrichten = verlauf != null ? new List<object>(verlauf) : new List<object>();
                 nachrichten.Add(nachricht);
                 koerper["messages"] = nachrichten.ToArray();
                 koerper["stream"] = true;
                 koerper["max_tokens"] = a.MaxTokens;
-                koerper["cache_prompt"] = false;      // Einlesen jedes Mal neu messen
+                if (a.UnslothModell == null) koerper["cache_prompt"] = false;      // Einlesen jedes Mal neu messen
+                else
+                {
+                    // Messwerte am Ende mitschicken; ohne Werkzeuge, sonst sucht Unsloth Studio die Lösung im Internet
+                    Dictionary<string, object> optionen = new Dictionary<string, object>();
+                    optionen["include_usage"] = true;
+                    koerper["stream_options"] = optionen;
+                    koerper["enable_tools"] = false;
+                    koerper["mcp_enabled"] = false;
+                }
                 if (a.Temperatur >= 0) koerper["temperature"] = a.Temperatur;
                 if (a.Seed >= 0) koerper["seed"] = a.Seed;
                 byte[] daten = Encoding.UTF8.GetBytes(json.Serialize(koerper));
@@ -136,7 +182,9 @@ namespace ModellStarter
                 anf.Timeout = Timeout.Infinite;
                 anf.ReadWriteTimeout = 30 * 60 * 1000;
                 anf.ContentLength = daten.Length;
-                if (!string.IsNullOrEmpty(Schluessel)) anf.Headers["Authorization"] = "Bearer " + Schluessel;
+                string schluessel = a.UnslothModell != null ? a.UnslothSchluessel : Schluessel;
+                if (!string.IsNullOrEmpty(schluessel)) anf.Headers["Authorization"] = "Bearer " + schluessel;
+                if (a.UnslothModell != null) anf.AllowAutoRedirect = false;
                 anfrage = anf;
                 if (abbrechen) { r.Fehler = "abgebrochen"; return r; }
                 using (Stream s = anf.GetRequestStream()) s.Write(daten, 0, daten.Length);
@@ -157,6 +205,13 @@ namespace ModellStarter
                         Dictionary<string, object> stueck = json.DeserializeObject(inhalt) as Dictionary<string, object>;
                         if (stueck == null) continue;
                         if (stueck.ContainsKey("timings")) r.Timings = stueck["timings"] as Dictionary<string, object>;
+                        if (stueck.ContainsKey("usage")) r.Verbrauch = stueck["usage"] as Dictionary<string, object> ?? r.Verbrauch;
+                        // Unsloth Studio meldet Störungen mitten in der Antwort als eigenes Stück
+                        if (a.UnslothModell != null && stueck.ContainsKey("error") && stueck["error"] != null)
+                        {
+                            r.Fehler = "Unsloth Studio meldet: " + Fehlertext(stueck["error"]);
+                            break;
+                        }
 
                         object[] wahl = stueck.ContainsKey("choices") ? stueck["choices"] as object[] : null;
                         if (wahl == null || wahl.Length == 0) continue;
@@ -219,8 +274,16 @@ namespace ModellStarter
             string fehler = null;
             if (a.Paket == null)
             {
-                Antwort r = Anfragen(a, a.Aufgabe, "");
+                string abweichung = UnslothAbweichung(a);
+                Antwort r = abweichung != null ? new Antwort() : Anfragen(a, a.Aufgabe, "");
                 if (abbrechen) e.Abgebrochen = true;
+                if (abweichung == null && !e.Abgebrochen) abweichung = UnslothAbweichung(a);
+                if (abweichung != null)
+                {
+                    Laeuft = false;
+                    if (Fertig != null) Fertig(null, abweichung);
+                    return;
+                }
                 if (r.Fehler != null && r.Text.Length == 0 && r.Denken.Length == 0 && !e.Abgebrochen)
                 {
                     Laeuft = false;
@@ -233,7 +296,7 @@ namespace ModellStarter
                 if (r.Timings != null)
                 {
                     e.PromptTokens = Ganz(r.Timings, "prompt_n");
-                    e.EinlesenTps = Komma(r.Timings, "prompt_per_second");
+                    if (!r.AusSpeicher) e.EinlesenTps = Komma(r.Timings, "prompt_per_second");
                     e.AntwortTokens = Ganz(r.Timings, "predicted_n");
                     e.SchreibenTps = Komma(r.Timings, "predicted_per_second");
                     int dn = Ganz(r.Timings, "draft_n"), da = Ganz(r.Timings, "draft_n_accepted");
@@ -241,10 +304,11 @@ namespace ModellStarter
                 }
                 else
                 {
-                    e.AntwortTokens = r.Teile;
-                    if (e.DauerSek > 0) e.SchreibenTps = r.Teile / e.DauerSek;
+                    e.AntwortTokens = r.Tokens;
+                    if (r.Verbrauch != null) e.PromptTokens = Ganz(r.Verbrauch, "prompt_tokens");
+                    if (e.DauerSek > 0) e.SchreibenTps = r.Tokens / e.DauerSek;
                 }
-                e.RamServer = speicher.ServerRamMax;
+                e.RamServer = a.UnslothModell != null ? -1 : speicher.ServerRamMax;   // gemessen wird nur der Server des Starters
                 e.RamSystem = speicher.SystemRamMax;
                 e.Vram = speicher.VramMax;
 
@@ -268,7 +332,8 @@ namespace ModellStarter
             string python = brauchtPython ? Aufgabenpaket.PythonFinden() : null;
             string testOrdner = Path.Combine(a.Ordner, "tests");
 
-            int promptN = 0, antwortN = 0, draftN = 0, draftOk = 0, teileOhneTimings = 0;
+            string abweichung = null;
+            int promptN = 0, gelesenN = 0, antwortN = 0, draftN = 0, draftOk = 0, teileOhneTimings = 0;
             double promptMs = 0, antwortMs = 0, sekOhneTimings = 0;
             bool timingsDa = false;
             double punkte = 0, max = 0;
@@ -321,7 +386,11 @@ namespace ModellStarter
                     f2["role"] = "assistant"; f2["content"] = letzteAntwort ?? "";
                     verlauf = new List<object> { f1, f2 };
                 }
+                abweichung = UnslothAbweichung(a);
+                if (abweichung != null) break;
                 Antwort r = Anfragen(a, auf.PromptText(), "Aufgabe " + nummer + " · ", verlauf);
+                if (!abbrechen) abweichung = UnslothAbweichung(a);
+                if (abweichung != null) break;
                 letzteFrage = auf.PromptText();
                 letzteAntwort = r.Text.ToString();
                 if (abbrechen) { bericht.AppendLine("**Abgebrochen.**"); bericht.AppendLine(); break; }
@@ -332,13 +401,13 @@ namespace ModellStarter
                     int pn = Ganz(r.Timings, "prompt_n"), an = Ganz(r.Timings, "predicted_n");
                     double pms = Komma(r.Timings, "prompt_ms"), ams = Komma(r.Timings, "predicted_ms");
                     if (pn > 0) promptN += pn;
+                    if (pn > 0 && !r.AusSpeicher) { gelesenN += pn; if (pms > 0) promptMs += pms; }
                     if (an > 0) antwortN += an;
-                    if (pms > 0) promptMs += pms;
                     if (ams > 0) antwortMs += ams;
                     int dn = Ganz(r.Timings, "draft_n"), da = Ganz(r.Timings, "draft_n_accepted");
                     if (dn > 0 && da >= 0) { draftN += dn; draftOk += da; }
                 }
-                else { teileOhneTimings += r.Teile; sekOhneTimings += r.Sek; }
+                else { teileOhneTimings += r.Tokens; sekOhneTimings += r.Sek; }
 
                 max += auf.Punkte;
                 bewertet++;
@@ -414,6 +483,12 @@ namespace ModellStarter
             }
             gesamt.Stop();
             if (abbrechen) e.Abgebrochen = true;
+            if (abweichung != null)
+            {
+                Laeuft = false;
+                if (Fertig != null) Fertig(null, abweichung);
+                return false;
+            }
 
             if (bewertet == 0 && fehler != null)
             {
@@ -427,7 +502,7 @@ namespace ModellStarter
             {
                 e.PromptTokens = promptN;
                 e.AntwortTokens = antwortN + teileOhneTimings;
-                if (promptMs > 0) e.EinlesenTps = promptN / (promptMs / 1000.0);
+                if (promptMs > 0) e.EinlesenTps = gelesenN / (promptMs / 1000.0);
                 if (antwortMs > 0) e.SchreibenTps = antwortN / (antwortMs / 1000.0);
                 if (draftN > 0) e.MtpTreffer = 100.0 * draftOk / draftN;
             }
@@ -440,7 +515,7 @@ namespace ModellStarter
             e.PunkteMax = max;
             e.Details = string.Join("|", details.ToArray()).Replace(";", ",");
             e.Auffaellig = auffaellig;
-            e.RamServer = speicher.ServerRamMax;
+            e.RamServer = a.UnslothModell != null ? -1 : speicher.ServerRamMax;
             e.RamSystem = speicher.SystemRamMax;
             e.Vram = speicher.VramMax;
 
@@ -485,6 +560,14 @@ namespace ModellStarter
                 using (StreamReader r = new StreamReader(ex.Response.GetResponseStream())) return "\n" + r.ReadToEnd();
             }
             catch { return ""; }
+        }
+
+        // {"message":"…"} oder einfacher Text
+        static string Fehlertext(object fehler)
+        {
+            Dictionary<string, object> d = fehler as Dictionary<string, object>;
+            object m;
+            return d != null && d.TryGetValue("message", out m) && m != null ? m.ToString() : fehler.ToString();
         }
 
         static int Ganz(Dictionary<string, object> d, string k)

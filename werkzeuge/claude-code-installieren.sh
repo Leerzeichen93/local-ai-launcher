@@ -4,9 +4,9 @@
 # Rechtsklick > "Als Programm ausführen" (öffnet sich selbst in einem Terminal).
 if [ ! -t 0 ] && [ -z "$MODELL_STARTER_IM_TERMINAL" ]; then
   export MODELL_STARTER_IM_TERMINAL=1
-  for t in gnome-terminal ptyxis kgx x-terminal-emulator xterm; do
+  for t in gnome-terminal ptyxis kgx konsole xfce4-terminal kitty alacritty x-terminal-emulator xterm; do
     command -v "$t" >/dev/null 2>&1 || continue
-    case "$t" in gnome-terminal|kgx|ptyxis) exec "$t" -- bash "$0" ;; *) exec "$t" -e bash "$0" ;; esac
+    case "$t" in gnome-terminal|kgx|ptyxis) exec "$t" -- bash "$0" ;; xfce4-terminal) exec "$t" -x bash "$0" ;; kitty) exec "$t" bash "$0" ;; *) exec "$t" -e bash "$0" ;; esac
   done
 fi
 echo "Claude Code wird heruntergeladen und installiert. Das dauert ein bis zwei Minuten."

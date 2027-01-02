@@ -419,7 +419,7 @@ namespace ModellStarter
             }
             if (Plattform.IstLinux)
             {
-                NetzStatus("Ubuntu blockiert von Haus aus nichts. Ist die Firewall ufw an, muss sie den Port " + (int)port.Value + " für das Heimnetz erlauben.", Design.Gedaempft, false, false);
+                NetzStatus("Ist eine Firewall an (z. B. ufw), muss sie den Port " + (int)port.Value + " für das Heimnetz erlauben.", Design.Gedaempft, false, false);
                 return;
             }
             if (!pruefen || !IsHandleCreated) return;

@@ -245,7 +245,7 @@ namespace ModellStarter
             if (SqlDb.Version() != null) return null;
             return Path.DirectorySeparatorChar == '\\'
                 ? "sqlite3.dll fehlt (Datenbank für den Index). „PDF-Werkzeug installieren“ lädt sie mit."
-                : "libsqlite3 fehlt (Paket „libsqlite3-dev“).";
+                : "libsqlite3 fehlt (Ubuntu: Paket „libsqlite3-0“, Arch/CachyOS: „sqlite“).";
         }
 
         public static SqlDb Oeffnen(string index)

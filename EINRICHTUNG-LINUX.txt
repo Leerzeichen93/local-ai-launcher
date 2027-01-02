@@ -1,8 +1,11 @@
-Modell-Starter 1.10 für Linux – Einrichtung
+Modell-Starter 1.19 für Linux – Einrichtung
 ===========================================
 
 Getestet für Ubuntu 24.04 LTS (läuft auch auf neueren Ubuntu-Versionen
-sowie Debian, Linux Mint und Pop!_OS). Der Starter ist dasselbe Programm
+sowie Debian, Linux Mint und Pop!_OS). Ab Version 1.19 auch für Arch
+Linux und Verwandte wie CachyOS: Einrichtung, Start und Benchmark wurden
+in einem frischen Arch Linux ohne Grafikkarte getestet, CachyOS selbst
+noch nicht. Der Starter ist dasselbe Programm
 wie unter Windows und läuft unter Linux mit Mono. Es wird nur einmal ein
 Passwort eingetippt, sonst geht alles mit Dateimanager und Mausklick.
 
@@ -12,6 +15,8 @@ Passwort eingetippt, sonst geht alles mit Dateimanager und Mausklick.
 Im persönlichen Ordner einen Ordner "ki" anlegen. Die Datei
 modell-starter-1.10-linux.tar.gz hineinlegen und mit Rechtsklick >
 "Hier entpacken" auspacken. Es entsteht der Ordner "starter".
+Oder das ZIP von GitHub laden (grüner Knopf "Code" > "Download ZIP") und
+den entpackten Ordner in "starter" umbenennen.
 
 Vorschlag für die Ordner (der Starter findet sie dann von selbst):
 
@@ -23,7 +28,9 @@ Vorschlag für die Ordner (der Starter findet sie dann von selbst):
 2. Einrichten (einmalig)
 ------------------------
 Im Ordner starter: Rechtsklick auf "einrichten.sh" >
-"Als Programm ausführen".
+"Als Programm ausführen". Gibt es den Eintrag nicht (z. B. im
+Dateimanager von KDE Plasma/CachyOS): im Ordner ein Terminal öffnen und
+"bash einrichten.sh" eingeben.
 
 Es öffnet sich ein Terminalfenster. Es fragt einmal nach dem Passwort
 deines Benutzers (beim Tippen erscheinen keine Zeichen, das ist normal)
@@ -36,6 +43,13 @@ und installiert aus den Ubuntu-Paketquellen:
     libvulkan1, mesa-vulkan-drivers   Grafikkarte für llama.cpp
     python3-pygame       Snake-Spiel im Benchmark
     curl, git, zenity    Downloads und Meldungen
+
+Arch Linux und CachyOS: Das Skript nimmt die passenden Pakete über
+pacman (mono, poppler, tesseract, tesseract-data-deu, sqlite,
+vulkan-icd-loader, python-pygame …) und lässt aus, was schon da ist. Ist
+die Paketliste veraltet, fragt es, ob es das ganze System aktualisieren
+soll ("pacman -Syu", bei Arch so vorgesehen). Einen Vulkan-Treiber für
+AMD oder Intel installiert es mit, falls noch keiner da ist.
 
 Danach baut es den Starter (dauert etwa eine halbe Minute) und legt ihn
 ins Anwendungsmenü und als Symbol auf den Schreibtisch. Zum Schluss fragt
@@ -76,7 +90,10 @@ nicht installiert werden, der Starter lädt die nötigen Dateien mit.
   "nvidia-driver-…" wählen, anwenden, neu starten. Er bringt Vulkan mit.
   CUDA braucht den Treiber ab Version 525, für CUDA 13 ab 580.
   nvidia-smi gehört dazu, damit zeigt der Starter den Grafikspeicher.
-- AMD und Intel: der Treiber ist in Ubuntu schon enthalten (Mesa).
+  CachyOS: im Terminal "sudo chwd -a" erkennt die Karte und installiert
+  den passenden Treiber. Arch: wiki.archlinux.org/title/NVIDIA
+- AMD und Intel: der Treiber ist in Ubuntu schon enthalten (Mesa). Unter
+  Arch sind es die Pakete vulkan-radeon bzw. vulkan-intel.
 - Andere Variante (z. B. ROCm): im Starter "Aktualisieren …" > bei
   llama.cpp "Variante" wählen > "llama.cpp aktualisieren".
 
@@ -97,15 +114,28 @@ denselben Ordner. Danach im Starter "Liste neu laden".
   weiter.
 - Installationen und Updates (pygame, Claude Code, Unsloth Studio,
   Strata) laufen sichtbar in einem Terminalfenster.
-- "Wie das System" beim Farbschema folgt Ubuntu (Einstellungen >
-  Darstellung > Hell/Dunkel), angewendet beim Start des Starters.
+- "Wie das System" beim Farbschema folgt der Einstellung Hell/Dunkel des
+  Schreibtischs, angewendet beim Start des Starters.
 - SearXNG braucht kein Docker: "SearXNG einrichten" lädt es in den Ordner
   searxng neben dem Starter und startet es bei Bedarf von selbst.
 - Der Starter sieht wie unter Windows aus, die Fensterelemente (Listen,
   Bildlaufleisten) zeichnet Mono aber etwas schlichter.
 
 
-7. Neue Versionen
+7. Benchmark mit Unsloth Studio
+-------------------------------
+1. Unsloth Studio starten (Reiter "Training" oder Befehl
+   "unsloth studio") und im Browser ein Modell laden.
+2. Im Browser unter Settings > API einen Schlüssel anlegen. Er beginnt
+   mit sk-unsloth- und wird dort nur einmal angezeigt.
+3. Im Starter: Reiter "Benchmark" > "Testen mit" > "Unsloth Studio
+   (Browser)". Den Schlüssel einfügen, das geladene Modell erscheint in
+   der Liste "Modelle". Dann "Benchmark starten".
+Für ein anderes Modell im Browser wechseln, der Starter erkennt es nach
+ein paar Sekunden.
+
+
+8. Neue Versionen
 -----------------
 Im Starter "Aktualisieren …" > Abschnitt Modell-Starter >
 "Von GitHub installieren". Der Starter lädt die neue Version, schließt
@@ -114,7 +144,7 @@ Einstellungen, Profile, Benchmarks, Chats und Logs bleiben.
 Ein Paket von Hand einspielen: "Aus ZIP-Datei einspielen …".
 
 
-8. Wenn etwas nicht klappt
+9. Wenn etwas nicht klappt
 --------------------------
 - Startet der Starter nicht: im Ordner starter die Datei logs/build.log
   ansehen. Oder einrichten.sh noch einmal ausführen, es schadet nicht.

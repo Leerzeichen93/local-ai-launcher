@@ -143,6 +143,18 @@ namespace ModellStarter
             T("Antwort höchstens",
                 "Obergrenze für die Länge der Antwort im Benchmark, das Nachdenken zählt mit.\n\n"
                 + "Ist sie zu klein, wird die Antwort abgeschnitten. 16384 reicht für ein vollständiges Programm wie das Snake-Spiel.");
+            T("Testen mit",
+                "Womit die Modelle beim Benchmark laufen.\n\n"
+                + "Modelle im Starter: Der Starter startet den Server selbst (llama.cpp oder Strata) und lädt jedes angehakte Modell.\n\n"
+                + "Unsloth Studio (Browser): Getestet wird das Modell, das gerade in Unsloth Studio geladen ist. Geladen und gewechselt wird es dort im Browser, "
+                + "der Starter schickt nur die Aufgaben und wertet die Antworten aus. Kontext und GPU-Aufteilung stellst du ebenfalls dort ein.\n\n"
+                + "Während der Messung das Modell im Browser nicht wechseln und dort nicht chatten: Ein Wechsel macht den Lauf ungültig, ein Chat bremst ihn. "
+                + "Websuche und andere Werkzeuge von Unsloth Studio sind beim Benchmark aus.");
+            T("API-Schlüssel von Unsloth Studio",
+                "Unsloth Studio beantwortet Anfragen anderer Programme nur mit einem Schlüssel.\n\n"
+                + "Anlegen: Unsloth Studio im Browser öffnen > Settings > API, dort einen neuen Schlüssel erzeugen und hier einfügen. Er beginnt mit sk-unsloth-. "
+                + "Ein Schlüssel, der nur Chat-Anfragen erlaubt, genügt.\n\n"
+                + "Der Schlüssel steht in unsloth.ini im Ordner des Starters und geht nur an Unsloth Studio auf diesem Rechner.");
             T("Durchläufe je Modell",
                 "Wie oft die Aufgabe pro Modell wiederholt wird. Mehrere Durchläufe zeigen, wie stark die Werte schwanken. "
                 + "Jeder Durchlauf beginnt ohne Zwischenspeicher, also von null.");
@@ -318,12 +330,12 @@ namespace ModellStarter
             Karte k;
             if (Plattform.IstLinux)
             {
-                k = NeueKarte("Einrichtung auf einem neuen Rechner", "Gilt für Ubuntu und verwandte Systeme (Debian, Linux Mint, Pop!_OS). Ausführlich in EINRICHTUNG-LINUX.txt im Ordner des Starters.");
+                k = NeueKarte("Einrichtung auf einem neuen Rechner", "Gilt für Ubuntu (auch Debian, Linux Mint, Pop!_OS) und Arch Linux (auch CachyOS). Ausführlich in EINRICHTUNG-LINUX.txt im Ordner des Starters.");
                 Absatz(k, "1.  Einen Ordner anlegen, z. B. ki im persönlichen Ordner, darin die Ordner modelle und starter. Das Paket des Starters nach starter entpacken.");
-                Absatz(k, "2.  Im Ordner starter: Rechtsklick auf einrichten.sh > „Als Programm ausführen“. Ein Terminal fragt einmal nach dem Passwort und installiert Mono, Poppler, Tesseract, SQLite, Vulkan und pygame. Danach steht der Modell-Starter im Anwendungsmenü und auf dem Schreibtisch.");
+                Absatz(k, "2.  Im Ordner starter: Rechtsklick auf einrichten.sh > „Als Programm ausführen“, oder dort ein Terminal öffnen und „bash einrichten.sh“ eingeben. Das Terminal fragt einmal nach dem Passwort und installiert Mono, Poppler, Tesseract, SQLite, Vulkan und pygame. Danach steht der Modell-Starter im Anwendungsmenü und auf dem Schreibtisch.");
                 Absatz(k, "3.  Beim ersten Start lädt die Systemprüfung llama.cpp für Linux (NVIDIA: CUDA, andere Grafikkarten: Vulkan, sonst CPU) und bietet Claude Code an. Beides geht später über „Aktualisieren …“.");
                 Absatz(k, "4.  Modelle als .gguf-Dateien (z. B. von huggingface.co) in den Ordner modelle legen. Unterordner sind erlaubt, Dateien nicht umbenennen.");
-                Absatz(k, "5.  NVIDIA: den Herstellertreiber verwenden (Ubuntu: „Software & Aktualisierungen“ > „Zusätzliche Treiber“). CUDA braucht ihn ab Version 525.");
+                Absatz(k, "5.  NVIDIA: den Herstellertreiber verwenden (Ubuntu: „Software & Aktualisierungen“ > „Zusätzliche Treiber“, CachyOS: „sudo chwd -a“). CUDA braucht ihn ab Version 525.");
                 Absatz(k, "6.  Claude Code läuft unter Linux in einem eigenen Terminalfenster statt im Reiter „Terminal“. Ein Doppelklick auf ein Projekt in diesem Reiter öffnet es dort.");
             }
             else
@@ -363,7 +375,7 @@ namespace ModellStarter
             Eintrag(k, "Terminal", "Ist im Reiter „Claude Code“ der Schalter „Im Starter anzeigen“ an, läuft Claude Code hier im Starter statt in einem eigenen Fenster. Oben stehen deine Projekte: das aktuelle hervorgehoben, daneben die anderen zum Wechseln (die Zahl zeigt laufende Sitzungen), „+“ legt ein neues Projekt an. Wählst du oben ein Projekt, in dem gerade nichts läuft, führt der Starter dort die letzte Unterhaltung mit ganzem Verlauf weiter (wenn der Server bereit ist); sonst hilft der Knopf „Letzte Sitzung fortsetzen“. Darunter die laufenden Sitzungen des Projekts, mehrere gleichzeitig sind möglich. In das schwarze Feld klicken, dann tippen. „In eigenem Fenster“ löst eine Sitzung heraus, „Sitzung beenden“ beendet sie (weiterführen geht später trotzdem).");
             Eintrag(k, "Werkzeuge", "Was Claude Code darf: je Werkzeug (Dateien lesen, ändern, Befehle, Webseiten) und je Programm (Git, Python, pip, Node.js, curl, Löschen) die Stufe Aus, Fragt oder Erlaubt. Unter „Programme auf diesem Rechner“ sucht der Starter Android SDK, Android Studio, Java, Gradle, .NET, Poppler (pdftotext, pdftohtml, pdftoppm) und mehr selbst; liegt etwas woanders, „Ordner wählen …“. Deren Ordner bekommt Claude Code beim Start mit. „Websuche im Internet“ lässt Claude Code mit dem lokalen Modell im Internet suchen und Webseiten lesen (DuckDuckGo ohne Konto, Brave mit Schlüssel oder SearXNG). Unten steht, mit welchen Schaltern Claude Code startet. Gilt ab dem nächsten Start von Claude Code.");
             Eintrag(k, "Gedächtnis", "Langzeitgedächtnis für Claude Code: ein Text (CLAUDE.md), den Claude Code bei jedem Start liest, mit Sprache, Vorlieben und Arbeitsweise. Die Hardware trägt der Starter auf Wunsch selbst ein. Darunter die Vorlagen (Skills), z. B. das Design „Navy Präzision“: anlegen, bearbeiten, ein- und ausschalten. Ganz unten das Nachschlagewerk (siehe unten).");
-            Eintrag(k, "Benchmark", "Eine feste Aufgabe oder ein ganzes Aufgabenpaket an ein oder mehrere Modelle schicken und Geschwindigkeit, Tokens, Dauer und Speicher vergleichen. Beim Aufgabenpaket prüft der Starter die Antworten selbst und zeigt die Punkte in der Vergleichstabelle. Temperatur und Seed sorgen für vergleichbare Läufe. „Mitlesen“ zeigt die Antwort live. Einzelne oder abgebrochene Läufe lassen sich in der Tabelle löschen.");
+            Eintrag(k, "Benchmark", "Eine feste Aufgabe oder ein ganzes Aufgabenpaket an ein oder mehrere Modelle schicken und Geschwindigkeit, Tokens, Dauer und Speicher vergleichen. Beim Aufgabenpaket prüft der Starter die Antworten selbst und zeigt die Punkte in der Vergleichstabelle. Temperatur und Seed sorgen für vergleichbare Läufe. „Mitlesen“ zeigt die Antwort live. Unter „Testen mit“ lässt sich statt der Modelle im Starter auch das Modell messen, das gerade in Unsloth Studio im Browser geladen ist. Einzelne oder abgebrochene Läufe lassen sich in der Tabelle löschen.");
             Eintrag(k, "Training", "Eigene Modelle nachtrainieren mit Unsloth Studio (Feintuning mit LoRA/QLoRA, im Browser, ganz auf diesem Rechner). „Installieren“ führt das offizielle Skript von unsloth.ai in einem eigenen Fenster aus (mehrere GB, braucht eine NVIDIA-Karte und Git; fehlt Git, kommt es über winget mit). „Starten und öffnen“ startet Unsloth Studio auf einem freien Port ab 8888, nur für diesen Rechner, und öffnet den Browser; läuft der Modell-Server noch, bietet der Starter an, ihn anzuhalten, damit der Grafikspeicher frei ist. Die Tabelle zeigt, welche Modellgrößen auf die Grafikkarte passen (bei 6 GB: bis etwa 7 Milliarden Parameter, am besten 1 bis 4). Fertige Modelle in Unsloth Studio als GGUF exportieren und in den Modellordner legen, dann laufen sie hier wie jedes andere Modell.");
             Eintrag(k, "Log", "Die Ausgabe von llama-server in Farbe. Fehler sind rot, Warnungen gelb. Jeder Start wird zusätzlich im Ordner logs gespeichert.");
             Eintrag(k, "Hilfe", "Diese Seite. Mit der Taste F1 kommst du jederzeit hierher.");

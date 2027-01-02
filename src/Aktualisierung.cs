@@ -1390,7 +1390,7 @@ namespace ModellStarter
         // ---------------------------------------------------------------- Modell-Starter aus ZIP
 
         // Diese Dateien und Ordner gehören dem Benutzer und werden nie überschrieben
-        static readonly string[] Behalten = { "starter.ini", "freigaben.ini", "zustand.ini", "profile", "logs", "benchmarks", "src-alt", "llama", "llama-alt", "templates", "nachschlagewerk", "strata.ini", "chats", "searxng", "projekte.ini", "uebergabe.ini", "netz.ini" };
+        static readonly string[] Behalten = { "starter.ini", "freigaben.ini", "zustand.ini", "profile", "logs", "benchmarks", "src-alt", "llama", "llama-alt", "templates", "nachschlagewerk", "strata.ini", "chats", "searxng", "projekte.ini", "uebergabe.ini", "netz.ini", "unsloth.ini" };
 
         void StarterEinspielen()
         {

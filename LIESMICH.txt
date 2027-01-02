@@ -1,5 +1,28 @@
-Modell-Starter (Version 1.18)
+Modell-Starter (Version 1.19)
 ========================================
+
+Neu in 1.19: Benchmark mit Unsloth Studio, Einrichtung auf Arch und CachyOS
+
+- Reiter "Benchmark", neue Auswahl "Testen mit": Mit "Unsloth Studio
+  (Browser)" misst der Starter das Modell, das gerade in Unsloth Studio
+  geladen ist. Aufgaben, Punkte und Vergleichstabelle bleiben dieselben,
+  so lassen sich beide Wege direkt vergleichen. In der Tabelle steht
+  hinter dem Modell "(Unsloth)".
+- Dafür braucht es einmal einen API-Schlüssel: in Unsloth Studio unter
+  Settings > API anlegen und im Starter einfügen. Er steht in
+  unsloth.ini neben dem Starter und geht nur an diesen Rechner.
+- Läuft der Modell-Server des Starters noch, bietet er an, ihn vorher
+  anzuhalten. Wird das Modell im Browser während der Messung gewechselt,
+  zählt der Lauf nicht.
+- Linux: einrichten.sh richtet den Starter jetzt auch unter Arch Linux
+  und CachyOS ein (pacman). Auch Python und pygame installiert der
+  Starter dort über die Paketverwaltung.
+- Linux: "Wie das System" beim Farbschema fragt jetzt auch das
+  Desktop-Portal, das KDE Plasma nutzt.
+- Linux: Hinweisfenster spielen keinen Ton mehr. Ohne nutzbares Tongerät
+  blieb Mono dabei hängen und lastete je Hinweis einen Prozessorkern aus.
+- Schafft eine Benchmark-Serie keinen einzigen Lauf, steht das jetzt rot
+  da statt grün "Serie fertig: 0 Läufe".
 
 Neu in 1.18: Gerechtere Wertung bei der Hongkong-Aufgabe
 

@@ -563,7 +563,7 @@ namespace ModellStarter
             {
                 r.Add(new Pruefpunkt(0, "Python gefunden", "Befehl „" + py + "“. Die Code-Aufgaben im Benchmark-Paket werden automatisch getestet."));
                 if (Aufgabenpaket.PygameDa(py)) r.Add(new Pruefpunkt(0, "pygame installiert", "Das Snake-Spiel im Benchmark wird ohne Fenster probegespielt."));
-                else r.Add(new Pruefpunkt(1, "pygame nicht installiert", "Nur für das Snake-Spiel im Benchmark nötig, sonst wird es übersprungen. " + (Plattform.IstLinux ? "Wird über die Paketverwaltung installiert (Paket python3-pygame)." : "Wird mit pip installiert (python -m pip install pygame).")).Mit("pygame"));
+                else r.Add(new Pruefpunkt(1, "pygame nicht installiert", "Nur für das Snake-Spiel im Benchmark nötig, sonst wird es übersprungen. " + (Plattform.IstLinux ? "Wird über die Paketverwaltung installiert (Ubuntu: python3-pygame, Arch/CachyOS: python-pygame)." : "Wird mit pip installiert (python -m pip install pygame).")).Mit("pygame"));
             }
             else r.Add(new Pruefpunkt(1, "Python nicht gefunden",
                 "Nur für die Code-Aufgaben im Benchmark nötig, sonst werden sie übersprungen.").Mit("python"));
@@ -678,12 +678,16 @@ namespace ModellStarter
         }
 
         // Linux: Pakete der Distribution in einem Terminal installieren (sudo fragt dort nach dem Passwort)
-        public static int LinuxPakete(string titel, string aptPakete, string dnfPakete)
+        public static int LinuxPakete(string titel, string aptPakete, string dnfPakete, string pacmanPakete)
         {
             string befehle = "if command -v apt-get >/dev/null 2>&1; then\n"
                 + "  echo \"Zum Installieren wird das Passwort dieses Benutzers gebraucht (Eingabe bleibt unsichtbar).\"\n"
                 + "  sudo apt-get update && sudo apt-get install -y " + aptPakete + "\n"
                 + "elif command -v dnf >/dev/null 2>&1; then sudo dnf install -y " + dnfPakete + "\n"
+                // Arch, CachyOS: Bei veralteter Paketliste hilft nur die volle Aktualisierung, die soll der Benutzer selbst anstoßen
+                + "elif command -v pacman >/dev/null 2>&1; then\n"
+                + "  echo \"Zum Installieren wird das Passwort dieses Benutzers gebraucht (Eingabe bleibt unsichtbar).\"\n"
+                + "  sudo pacman -S --needed " + pacmanPakete + " || { echo; echo \"Nicht geklappt? Dann zuerst das System aktualisieren: sudo pacman -Syu\"; exit 1; }\n"
                 + "else echo \"Bitte diese Pakete über die Softwareverwaltung installieren: " + aptPakete + "\"; exit 1; fi";
             return Plattform.ImTerminal(titel, befehle, null, true, 30 * 60000);
         }
@@ -693,7 +697,7 @@ namespace ModellStarter
             if (Plattform.IstLinux)
             {
                 Status("Python wird installiert, ein Terminalfenster zeigt den Fortschritt …");
-                LinuxPakete("Python installieren", "python3 python3-pygame", "python3 python3-pygame");
+                LinuxPakete("Python installieren", "python3 python3-pygame", "python3 python3-pygame", "python python-pygame");
                 Aufgabenpaket.PythonNeuSuchen();
                 bool da = Aufgabenpaket.PythonFinden() != null;
                 meldung = da ? "Python ist installiert. Die Code-Aufgaben im Benchmark werden jetzt getestet." : "Python wurde nach der Installation nicht gefunden. Bitte die Meldungen im Terminal prüfen.";
@@ -723,9 +727,9 @@ namespace ModellStarter
             bool ok;
             if (Plattform.IstLinux)
             {
-                // Ubuntu erlaubt pip nicht mehr systemweit (PEP 668): Paket der Distribution nehmen
+                // Ubuntu und Arch erlauben pip nicht mehr systemweit (PEP 668): Paket der Distribution nehmen
                 Status("pygame wird installiert, ein Terminalfenster zeigt den Fortschritt …");
-                LinuxPakete("pygame installieren", "python3-pygame", "python3-pygame");
+                LinuxPakete("pygame installieren", "python3-pygame", "python3-pygame", "python-pygame");
                 Aufgabenpaket.PythonNeuSuchen();
                 ok = Aufgabenpaket.PygameDa(py);
                 aus = "pygame wurde nicht gefunden. Bitte die Meldungen im Terminal prüfen.";
@@ -788,7 +792,7 @@ namespace ModellStarter
                     if (Plattform.IstLinux && NvidiaTreiber.CudaHoechstens > 0)
                         return new Pruefpunkt(1, titel + ": " + (vulkan ? "Vulkan" : liste), "Läuft auch mit NVIDIA, liest lange Eingaben mit CUDA aber meist schneller ein. Der Treiber (" + NvidiaTreiber.Treiber
                             + ") unterstützt CUDA. Umstellen mit dem Knopf oder unter „Aktualisieren …“ (dort mit Sicherung). Vorher den Server anhalten.");
-                    if (vulkan && Plattform.IstLinux) return new Pruefpunkt(0, titel + ": Vulkan", "Läuft auf NVIDIA. Für das schnellere CUDA fehlt der Herstellertreiber ab Version 525 (Ubuntu: „Zusätzliche Treiber“).");
+                    if (vulkan && Plattform.IstLinux) return new Pruefpunkt(0, titel + ": Vulkan", "Läuft auf NVIDIA. Für das schnellere CUDA fehlt der Herstellertreiber ab Version 525 (Ubuntu: „Zusätzliche Treiber“, CachyOS: „sudo chwd -a“).");
                     if (vulkan) return new Pruefpunkt(1, titel + ": Vulkan", "Läuft auch mit NVIDIA, die CUDA-Version ist aber meist schneller (…-bin-win-cuda-…-x64.zip plus cudart).");
                     return new Pruefpunkt(1, titel + ": " + liste, "Für NVIDIA die CUDA-Version laden. Ob die Karte trotzdem erkannt wird, zeigt der nächste Punkt.");
                 case "amd":

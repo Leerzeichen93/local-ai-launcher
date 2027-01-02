@@ -9,7 +9,7 @@ ende() { [ "$PAUSE" = 1 ] && [ -t 0 ] && read -r -p "Enter zum Schließen" _; ex
 
 mkdir -p profile logs
 if ! command -v mcs >/dev/null 2>&1; then
-  echo "Der Compiler mcs fehlt. Bitte einrichten.sh ausführen (installiert mono-complete)."
+  echo "Der Compiler mcs fehlt. Bitte einrichten.sh ausführen (installiert Mono)."
   ende 1
 fi
 REFS="-r:System.dll -r:System.Drawing.dll -r:System.Windows.Forms.dll -r:System.Web.Extensions.dll -r:System.IO.Compression.dll"
@@ -33,7 +33,7 @@ mcs -nologo -langversion:5 -target:exe -optimize+ -codepage:65001 -out:nachschla
   -r:System.dll -r:System.Web.Extensions.dll src/bibliothek/BibliothekServer.cs src/bibliothek/HtmlSeiten.cs src/Bibliothek.cs src/Sqlite.cs 2>&1 | grep -v -e "warning CS" -e "Location of the symbol" \
   || true
 
-# SQLite liegt unter Linux als libsqlite3.so.0 vor (Paket libsqlite3-0); Mono sucht sonst nach "libsqlite3.so"
+# SQLite liegt unter Linux als libsqlite3.so.0 vor (Ubuntu: Paket libsqlite3-0, Arch: sqlite); Mono sucht sonst nach "libsqlite3.so"
 for d in ModellStarter nachschlagewerk; do
   cat > "$d.exe.config" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>

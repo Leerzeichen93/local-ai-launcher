@@ -87,7 +87,8 @@ namespace ModellStarter
             catch { return false; }
         }
 
-        // Linux (GNOME/Ubuntu): „Erscheinungsbild > Dunkel“ steht in color-scheme, ältere Systeme nur im Themennamen
+        // Linux (GNOME/Ubuntu): „Erscheinungsbild > Dunkel“ steht in color-scheme, ältere Systeme nur im Themennamen.
+        // KDE Plasma (CachyOS) meldet Hell/Dunkel über das Desktop-Portal: 1 = dunkel, 2 = hell, 0 = keine Angabe
         static bool LinuxDunkel()
         {
             try
@@ -95,6 +96,8 @@ namespace ModellStarter
                 string aus;
                 if (Netz.Ausgabe("gsettings", "get org.gnome.desktop.interface color-scheme", 3000, out aus) == 0 && aus.Contains("dark")) return true;
                 if (Netz.Ausgabe("gsettings", "get org.gnome.desktop.interface gtk-theme", 3000, out aus) == 0 && aus.ToLowerInvariant().Contains("dark")) return true;
+                if (Netz.Ausgabe("gdbus", "call --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop"
+                    + " --method org.freedesktop.portal.Settings.Read org.freedesktop.appearance color-scheme", 3000, out aus) == 0 && aus.Contains("uint32 1")) return true;
             }
             catch { }
             return false;

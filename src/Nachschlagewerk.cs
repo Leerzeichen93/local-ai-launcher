@@ -477,7 +477,7 @@ namespace ModellStarter
             string fehlt = Texterkennung.Pruefen(konfig.ProgrammOrdner, pt, out beschreibung);
             nOcrBereit = fehlt == null;
             if (nOcrBereit) { nOcrStatus.Text = "Texterkennung: bereit (" + beschreibung + ")"; nOcrStatus.ForeColor = Design.Tinte; }
-            else if (Plattform.IstLinux) { nOcrStatus.Text = "Texterkennung: " + fehlt + ". Pakete „tesseract-ocr“ und „tesseract-ocr-deu“ installieren (oder einrichten.sh noch einmal ausführen, siehe EINRICHTUNG-LINUX.txt)."; nOcrStatus.ForeColor = Design.Tinte; }
+            else if (Plattform.IstLinux) { nOcrStatus.Text = "Texterkennung: " + fehlt + ". Pakete „tesseract-ocr“ und „tesseract-ocr-deu“ (Arch/CachyOS: „tesseract“ und „tesseract-data-deu“) installieren (oder einrichten.sh noch einmal ausführen, siehe EINRICHTUNG-LINUX.txt)."; nOcrStatus.ForeColor = Design.Tinte; }
             else { nOcrStatus.Text = "Texterkennung: " + fehlt + (pt == null ? ". Erst das PDF-Werkzeug installieren, dann „Texterkennung installieren“." : ". „Texterkennung installieren“ drücken (etwa 100 MB).") ; nOcrStatus.ForeColor = Design.Tinte; }
             nOcrKnopf.Visible = !Plattform.IstLinux;
             nOcrKnopf.Text = nOcrBereit ? "Texterkennung erneuern" : "Texterkennung installieren";

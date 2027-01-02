@@ -28,6 +28,7 @@ namespace ModellStarter
         public Func<string> Kommandozeile;
         public AutoStartHandler ModellStarten;     // startet den Server mit einem Modell (ohne Rückfragen)
         public Action ServerStoppen;
+        public Action UnslothStarten;              // startet Unsloth Studio und öffnet den Browser
         public delegate bool AutoStartHandler(ModellEintrag m, out string fehler);
 
         readonly SpeicherMonitor speicher;
@@ -56,12 +57,25 @@ namespace ModellStarter
         DataGridView tabelle;
         List<ModellEintrag> alleModelle = new List<ModellEintrag>();
 
+        // Testen mit Unsloth Studio: gemessen wird, was dort im Browser geladen ist
+        ComboBox ziel;
+        FlowLayoutPanel unslothFeld;
+        Karte steuerung;
+        Label unslothStatus;
+        TextBox unslothSchluessel;
+        Knopf unslothOeffnen;
+        int unslothPort;
+        List<UnslothModell> unslothModelle = new List<UnslothModell>();
+        bool unslothPrueft;
+        DateTime unslothGeprueft;
+        bool UnslothGewaehlt { get { return Wahl.Lesen(ziel) == "unsloth"; } }
+
         // Ablauf einer Serie
         enum Phase { Ruhe, WartetStopp, WartetLaden, Misst }
         Phase phase = Phase.Ruhe;
         List<ModellEintrag> plan = new List<ModellEintrag>();
         int modellNr, durchlauf, anzahlDurchlaeufe, fertigeLaeufe;
-        bool serverFrisch, serieAbgebrochen, nachJedemNeuLaden;
+        bool serverFrisch, serieAbgebrochen, nachJedemNeuLaden, serieUnsloth;
         string serieAufgabe;
         int serieMaxTokens;
         List<PruefAufgabe> seriePaket;      // null = Einzelaufgabe
@@ -99,7 +113,7 @@ namespace ModellStarter
             lauf.Abschnitt += delegate(string t) { mitleseText.Enqueue(new KeyValuePair<int, string>(3, t)); };
 
             takt.Interval = 200;
-            takt.Tick += delegate { MitleseTextUebernehmen(); SerieWeiter(); };
+            takt.Tick += delegate { MitleseTextUebernehmen(); SerieWeiter(); UnslothPruefen(false); };
             takt.Start();
             TabelleLaden();
             EinstellungenLaden();
@@ -123,7 +137,25 @@ namespace ModellStarter
             k.AutoSize = true;
             k.Margin = new Padding(0);
             k.Titel("Benchmark", "Gleiche Aufgabe über mehrere Modelle und Durchläufe.");
+            steuerung = k;
             int breite = S(380);
+
+            FlowLayoutPanel zielReihe = Reihe();
+            zielReihe.WrapContents = false;
+            Label zielName = Design.Text("Testen mit", 14, Design.Tinte, true);
+            zielName.Margin = new Padding(0, S(14), S(10), 0);
+            zielReihe.Controls.Add(zielName);
+            ziel = Wahl.Liste(new Wahl("starter", "Modelle im Starter"), new Wahl("unsloth", "Unsloth Studio (Browser)"));
+            ziel.Width = S(240);
+            ziel.Margin = new Padding(0, S(8), 0, 0);
+            ziel.SelectedIndex = 0;
+            ziel.SelectedIndexChanged += delegate { ZielGeaendert(); };
+            zielReihe.Controls.Add(ziel);
+            Fragezeichen fZiel = Frage("Testen mit");
+            fZiel.Margin = new Padding(S(6), S(14), 0, 0);
+            zielReihe.Controls.Add(fZiel);
+            k.Inhalt.Controls.Add(zielReihe);
+            k.Inhalt.Controls.Add(BaueUnslothFeld(breite));
 
             FlowLayoutPanel artReihe = Reihe();
             artReihe.WrapContents = false;
@@ -294,6 +326,51 @@ namespace ModellStarter
 
             rollen.Controls.Add(k);
             return rollen;
+        }
+
+        // Status, Schlüssel und Knöpfe für Unsloth Studio (nur sichtbar, wenn damit getestet wird)
+        Control BaueUnslothFeld(int breite)
+        {
+            unslothFeld = Reihe();
+            unslothFeld.FlowDirection = FlowDirection.TopDown;
+            unslothFeld.WrapContents = false;
+            unslothFeld.Visible = false;
+
+            unslothStatus = Design.Text("Sucht Unsloth Studio …", 13, Design.Gedaempft, false);
+            unslothStatus.MaximumSize = new Size(breite, 0);
+            unslothStatus.Margin = new Padding(0, S(8), 0, S(4));
+            unslothFeld.Controls.Add(unslothStatus);
+
+            FlowLayoutPanel schluesselReihe = Reihe();
+            schluesselReihe.WrapContents = false;
+            schluesselReihe.Controls.Add(Beschriftung("API-Schlüssel"));
+            unslothSchluessel = new TextBox();
+            unslothSchluessel.Font = Design.Schrift(14);
+            unslothSchluessel.Width = S(220);
+            unslothSchluessel.Margin = new Padding(0, S(12), S(4), 0);
+            unslothSchluessel.UseSystemPasswordChar = true;
+            unslothSchluessel.Text = UnslothApi.SchluesselLesen();
+            unslothSchluessel.TextChanged += delegate
+            {
+                try { UnslothApi.SchluesselSpeichern(unslothSchluessel.Text.Trim()); } catch { }
+                UnslothPruefen(true);
+            };
+            schluesselReihe.Controls.Add(unslothSchluessel);
+            schluesselReihe.Controls.Add(Frage("API-Schlüssel von Unsloth Studio"));
+            unslothFeld.Controls.Add(schluesselReihe);
+
+            unslothOeffnen = new Knopf("Unsloth Studio öffnen", KnopfArt.Sekundaer);
+            unslothOeffnen.Margin = new Padding(0, S(8), 0, S(4));
+            unslothOeffnen.Click += delegate
+            {
+                if (unslothPort > 0) { try { Plattform.Oeffnen(UnslothApi.Adresse(unslothPort)); } catch { } }
+                else if (!UnslothStudio.Installiert)
+                    Hinweisfenster.Show(this, "Unsloth Studio wurde auf diesem Rechner nicht gefunden.\n\nInstallieren geht im Reiter „Training“.",
+                        "Unsloth Studio", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                else if (UnslothStarten != null) UnslothStarten();
+            };
+            unslothFeld.Controls.Add(unslothOeffnen);
+            return unslothFeld;
         }
 
         void Feldname(Karte k, string text)
@@ -491,8 +568,18 @@ namespace ModellStarter
 
         // ================================================================ Modellauswahl
 
+        List<ModellEintrag> starterModelle = new List<ModellEintrag>();
+        string starterVorwahl = "";
+
         // vom Hauptfenster nach „Liste neu laden“ aufgerufen
         public void ModelleSetzen(List<ModellEintrag> modelle, string vorgewaehlt)
+        {
+            starterModelle = modelle;
+            starterVorwahl = vorgewaehlt;
+            if (!UnslothGewaehlt) ListeFuellen(modelle, vorgewaehlt);
+        }
+
+        void ListeFuellen(List<ModellEintrag> modelle, string vorgewaehlt)
         {
             HashSet<string> angehakt = new HashSet<string>();
             foreach (object o in modellAuswahl.CheckedItems) angehakt.Add(o.ToString());
@@ -508,9 +595,93 @@ namespace ModellStarter
         // Ist nichts angehakt, wird das gewählte Modell vorgeschlagen
         public void Vorschlagen(string name)
         {
-            if (modellAuswahl.CheckedItems.Count > 0 || SerieLaeuft) return;
+            starterVorwahl = name;
+            if (UnslothGewaehlt || modellAuswahl.CheckedItems.Count > 0 || SerieLaeuft) return;
             int i = modellAuswahl.Items.IndexOf(name);
             if (i >= 0) modellAuswahl.SetItemChecked(i, true);
+        }
+
+        // ================================================================ Unsloth Studio
+
+        void ZielGeaendert()
+        {
+            bool u = UnslothGewaehlt;
+            unslothFeld.Visible = u;
+            HoeheAnpassen();
+            neuLaden.Enabled = !u && !SerieLaeuft;
+            modellAuswahl.Items.Clear();      // Häkchen der anderen Liste nicht übernehmen
+            if (u) { UnslothListe(); UnslothPruefen(true); }
+            else ListeFuellen(starterModelle, starterVorwahl);
+            if (SerieLaeuft) return;
+            fortschritt.ForeColor = Design.Tinte;
+            fortschritt.Text = u ? "Modell in Unsloth Studio laden, hier anhaken und starten."
+                                 : "Modelle anhaken und starten. Der Server wird bei Bedarf automatisch gestartet.";
+        }
+
+        // Mono lässt die Karte sonst in der alten Höhe und schneidet unten den Startknopf ab
+        void HoeheAnpassen()
+        {
+            steuerung.Inhalt.PerformLayout();
+            steuerung.Height = steuerung.GetPreferredSize(new Size(steuerung.Width, 0)).Height;
+            if (steuerung.Parent != null) steuerung.Parent.PerformLayout();
+        }
+
+        // Alle 4 Sekunden im Hintergrund nachsehen, was in Unsloth Studio geladen ist
+        void UnslothPruefen(bool sofort)
+        {
+            if (!UnslothGewaehlt || SerieLaeuft || unslothPrueft || !Visible || !IsHandleCreated) { if (sofort) unslothGeprueft = DateTime.MinValue; return; }
+            if (!sofort && (DateTime.Now - unslothGeprueft).TotalSeconds < 4) return;
+            unslothPrueft = true;
+            unslothGeprueft = DateTime.Now;
+            int bekannt = unslothPort;
+            string schluessel = unslothSchluessel.Text.Trim();
+            System.Threading.Thread t = new System.Threading.Thread(delegate()
+            {
+                UnslothStand s = UnslothApi.Lesen(bekannt, schluessel);
+                bool installiert = s.Port > 0 || UnslothStudio.Installiert;
+                try { BeginInvoke(new MethodInvoker(delegate { unslothPrueft = false; UnslothAnzeigen(s, installiert); })); }
+                catch { unslothPrueft = false; }
+            });
+            t.IsBackground = true;
+            t.Start();
+        }
+
+        void UnslothAnzeigen(UnslothStand s, bool installiert)
+        {
+            if (SerieLaeuft || !UnslothGewaehlt) return;
+            unslothPort = s.Port;
+            unslothModelle = s.Modelle;
+            Color farbe = Design.Warnung;
+            string text;
+            if (s.Port == 0)
+                text = installiert ? "Unsloth Studio läuft nicht. Mit dem Knopf starten, dann im Browser ein Modell laden."
+                                   : "Unsloth Studio wurde nicht gefunden. Installieren geht im Reiter „Training“.";
+            else if (s.SchluesselFehlt)
+                text = unslothSchluessel.Text.Trim().Length == 0
+                    ? "Unsloth Studio läuft, braucht aber einen API-Schlüssel: im Browser unter Settings > API anlegen und hier einfügen."
+                    : "Unsloth Studio lehnt diesen API-Schlüssel ab. Bitte im Browser unter Settings > API prüfen.";
+            else if (s.Fehler != null) text = "Unsloth Studio antwortet nicht richtig: " + s.Fehler;
+            else if (s.Modelle.Count == 0) text = "Unsloth Studio läuft, aber es ist kein Modell geladen. Bitte im Browser eines laden.";
+            else { text = "Verbunden mit " + UnslothApi.Adresse(s.Port) + ". Getestet wird, was dort geladen ist."; farbe = Design.Ok; }
+            unslothStatus.ForeColor = farbe;
+            if (unslothStatus.Text != text) { unslothStatus.Text = text; HoeheAnpassen(); }
+            UnslothListe();
+        }
+
+        void UnslothListe()
+        {
+            List<ModellEintrag> l = new List<ModellEintrag>();
+            foreach (UnslothModell u in unslothModelle)
+            {
+                ModellEintrag m = new ModellEintrag();
+                m.Name = u.Name;
+                m.Pfad = "unsloth:" + u.Id;
+                l.Add(m);
+            }
+            bool gleich = l.Count == modellAuswahl.Items.Count;
+            for (int i = 0; gleich && i < l.Count; i++) gleich = l[i].Name == modellAuswahl.Items[i].ToString();
+            if (gleich) alleModelle = l;      // Häkchen und Bildlauf in Ruhe lassen
+            else ListeFuellen(l, l.Count > 0 ? l[0].Name : "");
         }
 
         // ================================================================ Tabelle
@@ -819,8 +990,18 @@ namespace ModellStarter
                     if (m.Name == o.ToString()) plan.Add(m);
             if (plan.Count == 0)
             {
-                Hinweisfenster.Show(this, "Bitte rechts mindestens ein Modell anhaken.", "Benchmark", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                Hinweisfenster.Show(this, UnslothGewaehlt ? "Bitte ein Modell anhaken.\n\n" + unslothStatus.Text : "Bitte mindestens ein Modell anhaken.",
+                    "Benchmark", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
+            }
+            bool serverAnhalten = false;
+            if (UnslothGewaehlt && ServerLaeuft())
+            {
+                DialogResult w = Hinweisfenster.Show(this, "Der Modell-Server des Starters läuft noch. Er belegt Grafikspeicher und verfälscht die Messung.\n\n"
+                    + "„Ja“: Server vorher anhalten (empfohlen).\n„Nein“: Server weiterlaufen lassen.",
+                    "Benchmark", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                if (w == DialogResult.Cancel) return;
+                serverAnhalten = w == DialogResult.Yes;
             }
             // Läuft schon eines der Modelle, damit beginnen (spart einmal Laden)
             string laeuft = LaufendesModell();
@@ -855,6 +1036,7 @@ namespace ModellStarter
             serieMaxTokens = (int)maxTokens.Value;
             anzahlDurchlaeufe = (int)durchlaeufe.Value;
             nachJedemNeuLaden = neuLaden.Checked;
+            serieUnsloth = UnslothGewaehlt;
             modellNr = 0; durchlauf = 0; fertigeLaeufe = 0;
             serverFrisch = false;
             serieAbgebrochen = false;
@@ -880,6 +1062,13 @@ namespace ModellStarter
             MitleseHinweis("Temperatur " + (serieTemperatur < 0 ? "Server-Vorgabe" : serieTemperatur.ToString("0.0#"))
                 + " · Seed " + (serieSeed < 0 ? "zufällig" : serieSeed.ToString()));
             MitleseHinweis("Serie: " + plan.Count + " Modell(e) × " + anzahlDurchlaeufe + " Durchlauf/Durchläufe");
+            if (serverAnhalten)
+            {
+                FortschrittZeigen("Beendet den Server des Starters …");
+                ServerStoppen();
+                Wechseln(Phase.WartetStopp);
+                return;
+            }
             NaechsterSchritt();
         }
 
@@ -899,7 +1088,8 @@ namespace ModellStarter
         void NaechsterSchritt()
         {
             if (serieAbgebrochen) { SerieEnde("Serie abgebrochen."); return; }
-            if (modellNr >= plan.Count) { SerieEnde("Serie fertig: " + fertigeLaeufe + " Läufe."); return; }
+            if (modellNr >= plan.Count) { SerieEnde(fertigeLaeufe > 0 ? "Serie fertig: " + fertigeLaeufe + " Läufe." : "Kein Lauf geschafft. Der Grund steht unter „Mitlesen“."); return; }
+            if (serieUnsloth) { Messen(); return; }      // geladen wird im Browser
             ModellEintrag m = plan[modellNr];
 
             bool richtigesModell = Status() == ServerStatus.Bereit && LaufendesModell() == m.Name;
@@ -953,9 +1143,20 @@ namespace ModellStarter
             a.Temperatur = serieTemperatur;
             a.Seed = serieSeed;
             a.Modell = m.Name;
-            a.Kurz = Kurzfassung() + " · temp " + (serieTemperatur < 0 ? "Server" : serieTemperatur.ToString("0.0#"))
+            UnslothModell u = null;
+            if (serieUnsloth)
+            {
+                string id = m.Pfad.Substring("unsloth:".Length);
+                u = unslothModelle.Find(delegate(UnslothModell x) { return x.Id == id; });
+                a.Port = unslothPort;
+                a.UnslothModell = id;
+                a.UnslothQuant = u != null ? u.Quant : "";
+                a.UnslothSchluessel = unslothSchluessel.Text.Trim();
+                a.Modell = m.Name + " (Unsloth)";
+            }
+            a.Kurz = (serieUnsloth ? "Unsloth Studio" + (u != null && u.Kontext > 0 ? " · Kontext " + u.Kontext : "") : Kurzfassung()) + " · temp " + (serieTemperatur < 0 ? "Server" : serieTemperatur.ToString("0.0#"))
                 + " · seed " + (serieSeed < 0 ? "zufällig" : serieSeed.ToString());
-            a.Kommandozeile = Kommandozeile();
+            a.Kommandozeile = serieUnsloth ? "Unsloth Studio, " + UnslothApi.Adresse(unslothPort) + "/v1/chat/completions, Modell " + a.UnslothModell : Kommandozeile();
             a.Ordner = ordner;
             a.Durchlauf = (durchlauf + 1) + "/" + anzahlDurchlaeufe;
             lauf.Starten(a, speicher);
@@ -968,7 +1169,8 @@ namespace ModellStarter
         {
             if (phase == Phase.WartetStopp)
             {
-                if (!ServerLaeuft()) ModellLaden();
+                if (ServerLaeuft()) return;
+                if (serieUnsloth) NaechsterSchritt(); else ModellLaden();
             }
             else if (phase == Phase.WartetLaden)
             {
@@ -1016,10 +1218,11 @@ namespace ModellStarter
             Wechseln(Phase.Ruhe);
             starten.Enabled = true;
             abbrechen.Enabled = false;
-            modellAuswahl.Enabled = durchlaeufe.Enabled = neuLaden.Enabled = true;
+            modellAuswahl.Enabled = durchlaeufe.Enabled = true;
+            neuLaden.Enabled = !UnslothGewaehlt;
             SteuerungSperren(false);
             MitleseHinweis(text);
-            fortschritt.ForeColor = serieAbgebrochen ? Design.Schlecht : Design.Ok;
+            fortschritt.ForeColor = serieAbgebrochen || fertigeLaeufe == 0 ? Design.Schlecht : Design.Ok;
             fortschritt.Text = text;
         }
 
@@ -1027,7 +1230,7 @@ namespace ModellStarter
 
         void SteuerungSperren(bool gesperrt)
         {
-            art.Enabled = temperatur.Enabled = seed.Enabled = maxTokens.Enabled = !gesperrt;
+            ziel.Enabled = unslothSchluessel.Enabled = art.Enabled = temperatur.Enabled = seed.Enabled = maxTokens.Enabled = !gesperrt;
             ArtGeaendert();
             if (gesperrt) { aufgabe.Enabled = standard.Enabled = kategorien.Enabled = aufgabenListe.Enabled = false; }
         }
@@ -1153,6 +1356,7 @@ namespace ModellStarter
                 if (w.TryGetValue("kategorien_aus", out v))
                     foreach (string x in v.Split(',')) if (x.Trim().Length > 0) kategorienAus.Add(x.Trim());
                 if (w.TryGetValue("art", out v)) Wahl.Setzen(art, v);
+                if (w.TryGetValue("ziel", out v)) Wahl.Setzen(ziel, v);
                 decimal d;
                 if (w.TryGetValue("temperatur", out v) && decimal.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d))
                     temperatur.Value = Math.Max(temperatur.Minimum, Math.Min(temperatur.Maximum, d));
@@ -1171,6 +1375,7 @@ namespace ModellStarter
                 Directory.CreateDirectory(ordner);
                 Dictionary<string, string> w = new Dictionary<string, string>();
                 w["art"] = Wahl.Lesen(art);
+                w["ziel"] = Wahl.Lesen(ziel);
                 w["kategorien_aus"] = string.Join(",", new List<string>(kategorienAus).ToArray());
                 w["aufgaben_aus"] = string.Join("|", new List<string>(aufgabenAus).ToArray());
                 w["temperatur"] = temperatur.Value.ToString(CultureInfo.InvariantCulture);

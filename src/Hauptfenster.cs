@@ -16,7 +16,7 @@ namespace ModellStarter
 {
     class Hauptfenster : Form
     {
-        public const string Version = "1.18";
+        public const string Version = "1.19";
 
         readonly Konfiguration konfig;
         readonly ServerSteuerung server = new ServerSteuerung();
@@ -416,6 +416,7 @@ namespace ModellStarter
             trainingSeite.ServerLaeuft = delegate { return server.Laeuft; };
             trainingSeite.ServerStoppen = delegate { server.Stoppen(); };
             trainingSeite.ModellOrdner = delegate { return konfig.ModelleOrdner; };
+            benchmarkSeite.UnslothStarten = trainingSeite.StartenUndOeffnen;
             seiten = new Control[] { einstellungsSeite, chatSeite, claudeSeite, terminalSeite, werkzeugSeite, gedaechtnisSeite, benchmarkSeite, trainingSeite, logSeite, new HilfeSeite() };
             foreach (Control c in seiten) { c.Dock = DockStyle.Fill; rechts.Controls.Add(c); }
             SeiteZeigen(0);

@@ -155,10 +155,11 @@ namespace ModellStarter
             status("Prüft Python …");
             if (Netz.Ausgabe("python3", "-c \"import venv, ensurepip\"", 20000, out aus) != 0)
             {
-                status("Installiert das Paket python3-venv (Terminalfenster, bitte dort das Passwort eingeben) …");
-                int c = Plattform.ImTerminal("Python für SearXNG vorbereiten", "sudo apt-get update; sudo apt-get install -y python3-venv", null, true, 15 * 60 * 1000);
+                status("Installiert Python mit venv (Terminalfenster, bitte dort das Passwort eingeben) …");
+                // bei Arch/CachyOS steckt venv schon im Paket python
+                int c = SystemPruefFenster.LinuxPakete("Python für SearXNG vorbereiten", "python3-venv", "python3", "python");
                 if (c != 0 || Netz.Ausgabe("python3", "-c \"import venv, ensurepip\"", 20000, out aus) != 0)
-                    throw new Exception("Das Paket python3-venv fehlt noch. Bitte im Terminal „sudo apt install python3-venv“ ausführen und noch einmal drücken.");
+                    throw new Exception("Python mit venv fehlt noch. Bitte im Terminal „sudo apt install python3-venv“ (Arch/CachyOS: „sudo pacman -S python“) ausführen und noch einmal drücken.");
             }
             string ordner = Path.Combine(programmOrdner, "searxng");
             string start = Path.Combine(ordner, "start.sh");

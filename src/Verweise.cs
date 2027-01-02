@@ -367,6 +367,8 @@ namespace ModellStarter
 
         static void Ton(MessageBoxIcon s)
         {
+            // Mono bleibt ohne nutzbares Tongerät in einer Endlosschleife hängen und lastet je Hinweis einen Prozessorkern aus
+            if (Plattform.IstLinux) return;
             try
             {
                 if (s == MessageBoxIcon.Error) SystemSounds.Hand.Play();

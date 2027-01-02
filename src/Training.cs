@@ -402,9 +402,11 @@ namespace ModellStarter
             th.Start();
         }
 
-        void StartenUndOeffnen()
+        // auch vom Reiter „Benchmark“ aufgerufen
+        public void StartenUndOeffnen()
         {
             if (arbeitet) return;
+            IntPtr fenster = Handle;      // BeginInvoke braucht das Fenster, auch wenn dieser Reiter noch nie offen war
             string befehl = UnslothStudio.Befehl();
             if (befehl == null) { installiert = false; StatusZeigen(); Knoepfe(); return; }
             if (ServerLaeuft != null && ServerLaeuft())
